@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Velocity · RouteLogic — Now / Next / Later Roadmap</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --border: #d6d3d1;
+    --text: #1c1917; --muted: #4b4743; --accent: #1d4ed8;
+    --core-bg: #dbeafe; --core-fg: #1e3a8a;
+    --adj-bg: #dcfce7; --adj-fg: #14532d;
+    --exp-bg: #fef3c7; --exp-fg: #78350f;
+    --cut-bg: #fee2e2; --cut-fg: #7f1d1d;
+    --tag-bg: #e7e5e4; --tag-fg: #1c1917;
+  }
+  [data-theme="dark"] {
+    --bg: #0f1115; --surface: #181b21; --border: #353a44;
+    --text: #ececea; --muted: #b5b2ad; --accent: #93b4ff;
+    --core-bg: #1e3a8a; --core-fg: #dbeafe;
+    --adj-bg: #14532d; --adj-fg: #dcfce7;
+    --exp-bg: #78350f; --exp-fg: #fef3c7;
+    --cut-bg: #7f1d1d; --cut-fg: #fee2e2;
+    --tag-bg: #2a2f38; --tag-fg: #ececea;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 24px 28px 8px; display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  .sub { color: var(--muted); margin: 0; max-width: 900px; }
+  .toggle { background: var(--surface); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
+  .toggle:focus-visible, .card-head:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .anchors { margin: 12px 28px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+  .anchors p { margin: 2px 0; }
+  .mix { margin: 0 28px 16px; padding: 10px 16px; border-left: 4px solid var(--accent); background: var(--surface); border-radius: 6px; }
+  .lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 0 28px; }
+  @media (max-width: 900px) { .lanes { grid-template-columns: 1fr; } }
+  .lane { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .lane h2 { margin: 0 0 2px; font-size: 18px; }
+  .lane .hint { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  .card { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; background: var(--bg); }
+  .card-head { width: 100%; text-align: left; background: none; border: 0; color: var(--text);
+    font: inherit; padding: 12px; cursor: pointer; border-radius: 10px; }
+  .card-title { font-weight: 600; display: block; margin-bottom: 6px; }
+  .card-title .id { color: var(--muted); font-weight: 600; margin-right: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--tag-bg); color: var(--tag-fg); font-weight: 600; }
+  .b70 { background: var(--core-bg); color: var(--core-fg); }
+  .b20 { background: var(--adj-bg); color: var(--adj-fg); }
+  .b10 { background: var(--exp-bg); color: var(--exp-fg); }
+  .chev { float: right; color: var(--muted); }
+  .card-body { padding: 0 12px 12px; border-top: 1px dashed var(--border); }
+  .card-body[hidden] { display: none; }
+  .card-body dt { font-weight: 600; margin-top: 8px; font-size: 13px; }
+  .card-body dd { margin: 2px 0 0; }
+  section.cut { margin: 16px 28px 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  section.cut h2 { margin: 0 0 10px; font-size: 18px; }
+  .cut-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .cut .card { border-color: var(--cut-bg); }
+  .chip.cutchip { background: var(--cut-bg); color: var(--cut-fg); }
+  footer { color: var(--muted); font-size: 13px; padding: 0 28px 28px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Velocity · RouteLogic: Now / Next / Later</h1>
+    <p class="sub">Fleet Dispatcher roadmap scored on Effort vs Value with a 70 / 20 / 10 balance. Click any card for rationale and metric link.</p>
+  </div>
+  <button class="toggle" id="themeToggle" type="button" aria-pressed="false">🌙 Dark mode</button>
+</header>
+
+<div class="anchors">
+  <p><strong>Primary metric:</strong> coordinator abandonment after Route Assignment 69% → 55% (−14 pts).</p>
+  <p><strong>Supporting signal:</strong> route change reaches driver in &lt; 1 min (today 8–15 min, BUG-2044).</p>
+  <p><strong>Guardrail:</strong> Manager CSAT on Reporting (4.5) and Compliance (3.9) stays ≥ 3.5.</p>
+  <p><strong>Capacity:</strong> 2 eng + 1 designer + 1 CS lead · 4-week pilot · 3 accounts.</p>
+</div>
+
+<p class="mix" id="mix"></p>
+
+<main class="lanes">
+  <section class="lane" aria-labelledby="h-now"><h2 id="h-now">Now</h2><p class="hint">This cycle: one major project v1 + one quick win</p><div id="lane-Now"></div></section>
+  <section class="lane" aria-labelledby="h-next"><h2 id="h-next">Next</h2><p class="hint">1–2 cycles out: scoping started</p><div id="lane-Next"></div></section>
+  <section class="lane" aria-labelledby="h-later"><h2 id="h-later">Later</h2><p class="hint">Explore bets + rest of backlog, held as outcomes</p><div id="lane-Later"></div></section>
+</main>
+
+<section class="cut" aria-labelledby="h-cut"><h2 id="h-cut">Cut List</h2><div class="cut-grid" id="lane-Cut"></div></section>
+
+<footer>Source: 04-roadmap/roadmap-prd-prototype.md (## Roadmap). Value 4–5 = high; Effort 1–2 = low.</footer>
+
+<script>
+const ITEMS = [
+  { id:"B1a", feature:"One-Click Compliance Checklist v1", value:4, effort:3, quadrant:"Major Project", bucket:70, lane:"Now",
+    rationale:"The 14.6-min compliance step right after Route Assignment is where coordinators drop off. This v1 targets the abandonment metric directly.",
+    metric:"Primary: abandonment after Route Assignment 69% → 55%. Guardrail: Compliance CSAT ≥ 3.5.",
+    ships:"Compliance form pre-filled from the dispatch record (vehicle, driver, route, hours). The dispatcher only confirms exceptions. Feature-flagged to the 3 pilot accounts.",
+    done:"Median compliance step ≤ 5 min (from 14.6), abandonment trending toward 55%, pilot-manager Compliance CSAT ≥ 3.5. Weeks 1–4, readout end of week 4." },
+  { id:"B6", feature:"Driver Alert Notifications", value:5, effort:2, quadrant:"Quick Win", bucket:70, lane:"Now",
+    rationale:"Fixes the no-push half of BUG-2044: drivers stop driving the wrong way, which is the moment of misery.",
+    metric:"Supporting signal: route change reaches the driver in < 1 min (from 8–15 min). Feeds the primary abandonment metric.",
+    ships:"Push alert to the driver app the moment a dispatcher reassigns a route, shipped with the BUG-2044 sync fix.",
+    done:"p90 from reassignment to driver alert < 60 s across the 3 pilot accounts, zero silent reassignments. Weeks 1–2." },
+  { id:"B1", feature:"One-Click Compliance Checklist (full rollout)", value:5, effort:4, quadrant:"Major Project", bucket:70, lane:"Next",
+    rationale:"Roll out to all accounts once B1a shows lower abandonment without pushing Compliance CSAT under 3.5.",
+    metric:"Primary: abandonment 69% → 55% at full scale. Guardrail: Compliance CSAT ≥ 3.5.",
+    scope:"Take B1a to all accounts, add edge-case fields, and fix stop-status latency (BUG-2072) so pre-filled data is current." },
+  { id:"B5", feature:"Step Progress Indicator", value:4, effort:1, quadrant:"Quick Win", bucket:70, lane:"Next",
+    rationale:"A cheap abandonment lever, but it should label the shorter flow B1a creates. Scoping has started.",
+    metric:"Primary: abandonment after Route Assignment, measured with an A/B test.",
+    scope:"A 4-step indicator (Assign → Comply → Dispatch → Track) on the new B1 flow, shipped as an A/B test." },
+  { id:"B7", feature:"Contextual AI ETA Display", value:3, effort:2, quadrant:"Fill-In", bucket:10, lane:"Later",
+    rationale:"Only 11% adoption, and the ETAs rest on stop status that arrives 20–60 min late (BUG-2072). Revisit once sync is fixed.",
+    metric:"ETA adoption 11% → 40%. Depends on the BUG-2072 fix.",
+    outcome:"Dispatchers trust predictive ETA enough to act on it inline once stop status is real-time.",
+    source:"Data science / AI team, plus the 11% adoption telemetry" },
+  { id:"B4", feature:"Mobile-First Coordinator Dashboard", value:4, effort:5, quadrant:"Major Project", bucket:20, lane:"Later",
+    rationale:"A new channel is too big for 2 engineers, and it would spread stale sync to mobile before BUG-2044/2072 are fixed.",
+    metric:"Abandonment for coordinators away from the desk.",
+    outcome:"Dispatchers away from the desk can reassign and clear compliance in 2 taps.",
+    source:"Field coordinators in discovery interviews; Sales asks for mobile parity" },
+  { id:"B3", feature:"Shift Handoff Wizard", value:3, effort:2, quadrant:"Fill-In", bucket:70, lane:"Later",
+    rationale:"Saves about 6.8 min/day, but handoff happens after the abandonment point.",
+    metric:"Time-on-task (secondary); doesn't move the primary metric.",
+    outcome:"Outgoing dispatchers hand off open routes in under 2 min with nothing lost.",
+    source:"Discovery time study of the end-of-shift workflow" },
+  { id:"B9", feature:"Compliance Audit Trail Export", value:3, effort:2, quadrant:"Fill-In", bucket:70, lane:"Later",
+    rationale:"Protects the Compliance CSAT guardrail once B1 changes the form, but doesn't lower abandonment.",
+    metric:"Guardrail: Compliance CSAT 3.9, keep ≥ 3.5.",
+    outcome:"Compliance managers produce a regulator-ready audit pack in one click.",
+    source:"Compliance managers / customer audit requests via CS" },
+  { id:"B2", feature:"Smart Daily Report Auto-Fill", value:3, effort:4, quadrant:"Time Sinker", bucket:10, lane:"Cut",
+    rationale:"High AI effort on a step that isn't where coordinators abandon, and it risks the 4.5 Reporting CSAT guardrail.",
+    metric:"Guardrail risk: Reporting CSAT 4.5." },
+  { id:"B8", feature:"Fleet Analytics Manager View", value:2, effort:4, quadrant:"Time Sinker", bucket:20, lane:"Cut",
+    rationale:"Managers are already satisfied. Spending 2 engineers on exec dashboards does nothing for the Dispatcher's 69% abandonment.",
+    metric:"No link to the primary metric." },
+  { id:"B10", feature:"In-App Coordinator Training", value:2, effort:3, quadrant:"Time Sinker", bucket:20, lane:"Cut",
+    rationale:"The root cause is the 14.6-min compliance step and sync lag, not missing training. Fix the flow first.",
+    metric:"No link to the primary metric until the flow is fixed." }
+];
+
+const BUCKET = { 70:"70 Core", 20:"20 Adjacent", 10:"10 Explore" };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function card(it) {
+  const rows = [["Rationale", it.rationale], ["Metric link", it.metric]];
+  if (it.lane === "Now")   rows.push(["What ships", it.ships], ["Done when", it.done]);
+  if (it.lane === "Next")  rows.push(["Scope", it.scope]);
+  if (it.lane === "Later") rows.push(["Outcome", it.outcome], ["Request came from", it.source]);
+  const bodyId = "body-" + it.id;
+  return `<div class="card">
+    <button class="card-head" type="button" aria-expanded="false" aria-controls="${bodyId}">
+      <span class="chev" aria-hidden="true">▸</span>
+      <span class="card-title"><span class="id">${esc(it.id)}</span>${esc(it.feature)}</span>
+      <span class="chips">
+        <span class="chip">Value ${it.value}</span>
+        <span class="chip">Effort ${it.effort}</span>
+        <span class="chip${it.lane === "Cut" ? " cutchip" : ""}">${esc(it.quadrant)}</span>
+        <span class="chip b${it.bucket}">${BUCKET[it.bucket]}</span>
+      </span>
+    </button>
+    <div class="card-body" id="${bodyId}" hidden><dl>
+      ${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}
+    </dl></div>
+  </div>`;
+}
+
+["Now", "Next", "Later", "Cut"].forEach(l => {
+  document.getElementById("lane-" + l).innerHTML = ITEMS.filter(i => i.lane === l).map(card).join("");
+});
+
+document.addEventListener("click", e => {
+  const head = e.target.closest(".card-head");
+  if (!head) return;
+  const open = head.getAttribute("aria-expanded") === "true";
+  head.setAttribute("aria-expanded", String(!open));
+  head.querySelector(".chev").textContent = open ? "▸" : "▾";
+  document.getElementById(head.getAttribute("aria-controls")).hidden = open;
+});
+
+function mix(items) {
+  const n = items.length, pct = b => Math.round(items.filter(i => i.bucket === b).length / n * 1000) / 10;
+  return `${pct(70)} / ${pct(20)} / ${pct(10)}`;
+}
+const now = ITEMS.filter(i => i.lane === "Now");
+const active = ITEMS.filter(i => i.lane !== "Cut");
+document.getElementById("mix").innerHTML =
+  `<strong>Now lane mix (70 / 20 / 10): ${mix(now)}</strong>. Both Now items are Core: fix the core flow before extending it, and no explore bet scored Value 4–5. ` +
+  `Whole active roadmap (${active.length} items): ${mix(active)}.`;
+
+const root = document.documentElement, btn = document.getElementById("themeToggle");
+function setTheme(t) {
+  root.setAttribute("data-theme", t);
+  btn.setAttribute("aria-pressed", String(t === "dark"));
+  btn.textContent = t === "dark" ? "☀️ Light mode" : "🌙 Dark mode";
+}
+setTheme(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+btn.addEventListener("click", () => setTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+</script>
+</body>
+</html>
