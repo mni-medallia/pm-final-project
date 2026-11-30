@@ -1,17 +1,33 @@
-# Hypothesis & Success Metrics
+# Hypothesis & Success Metrics (Module 3)
 
 > **Module 3 · ★ Deliverable 3.** Repo file `03-analytics/hypothesis-and-metrics.md` — part of your submission.
-> Do the lab in the **Module 3 · Exercise Guide** (linked from the Module 3 deck), then click **⬇ Download .md** — it saves as this exact file. Commit it here.
-> It feeds the **Problem, Value & Hypothesis** slide of your Module 6 final deck.
+> It feeds the **Problem, Value & Hypothesis** slide of your Module 6 final deck. Builds on `02-discovery/competitive-and-journey.md` and `01-product-thinking/problem-hook.md`.
 
-## Finalized product hypothesis
+## Pre-work · Hypothesis check
+- **Role , who you are solving for (from M2):** The Fleet Dispatcher, who assigns and reassigns routes and tracks every stop on the RouteLogic dispatch board.
+- **Goal , what this user is ultimately trying to achieve:** To get route changes to drivers right away and see accurate stop status, so the operation runs from one source of truth.
+- **Friction / moment of misery , the specific pain blocking their goal:** Sync fails in both directions. A reassigned route takes 8 to 15 minutes to reach the driver and sends no push notification (BUG-2044), so the driver has already driven the wrong way. Stop status comes back 20 to 60 minutes late (BUG-2072), so a stop still shows "in progress" an hour after delivery.
+- **Current workaround , the external tool or manual process they rely on (M2):** A WhatsApp group the team calls "the real system" (UXR-02), plus phone calls and manual board reconciliation.
+- **Problem Hook , your one-sentence framing of the business crisis (M1):** We must solve the loss of enterprise accounts to leaner competitors by addressing the heavy administrative burden slowing down frontline coordinators.
+- **Value Proposition , the outcome your initiative promised to deliver (M1):** For RouteLogic, we will remove workflow friction so frontline coordinators can complete their tasks in seconds because a slow and bloated experience is driving enterprise customers to leaner competitors.
 
-> Based on [qual + quant evidence], I believe that [solving X] for [persona] will result in [outcome], as measured by a [X%] change in [success metric]. I will protect [guardrail metric] and make a go/no-go decision after [decision window].
+## Read your data snapshots
+- **Does the low adoption confirm your persona is burdened by tools they don’t use? Note whether the low scheduling adoption (42%) for coordinators matches your M2 moment of misery.:** The low adoption rate of Shift Scheduling Module by the coordinators is confirmed by the usage of WhatsApp as the workaround to address the delay in data synchronization on the platform.
+- **Does the workflow data match the manual process or hack you documented in M2? Note whether the specific drop-offs or time gaps explain why your persona avoids the digital tool.:** Yes. The team uses WhatsApp to coordinate the routes instead of relying on the Assign Routes via Optimizer feature due to delayed data sync that caused drivers to drive the stale routes or in the wrong directions. This explains the signal where 69% of Coordinators abandon the workflow after Route Assignment.
+- **Look at the CSAT heatmap. Which specific cell most directly maps to your persona’s friction? Note how the NPS trend justifies the urgency of your M1 Problem Hook.:** The Scheduling for Coordinators cell maps most closely to the Fleet Dispatcher persona's distrust in the routing system.
 
-## Success metrics
-
-| Metric | Type | Target | Why it matters |
-|---|---|---|---|
-| _North-star_ | | _____ | _____ |
-| _Leading indicator_ | | _____ | _____ |
-| _Guardrail_ | | _____ | _____ |
+## Step 3 · Craft your hypothesis
+- **Qualitative evidence (from M2) , quote the specific friction / moment of misery for your persona:** "I can't trust the board" (UXR-09). The team keeps "a WhatsApp group as the real system" (UXR-02), because a reassigned route takes 8–15 minutes to reach the driver with no push notification (BUG-2044) and stop status comes back 20–60 minutes late (BUG-2072).
+- **Quantitative evidence (from M3) , name the metric or data point that confirms the pain; cite the number:** 69% of coordinators abandon the workflow after Route Assignment. Assign Routes via Optimizer takes 8.2 min vs. a 4.0-min benchmark, about twice as long, and coordinators lose 31 min a day to manual workarounds, up from ~9 min two years ago.
+- **Persona , role, goal, and the friction you confirmed in the reconciliation steps:** The Fleet Dispatcher (coordinator) uses the dispatch board to assign and reassign routes and track every stop. Their goal is to get updated routes to the drivers right away and track accurate stop status from one source of truth. In interviews, route changes took 8–15 min to reach drivers with no push notification (BUG-2044), and stop status lagged 20–60 min (BUG-2072). The data confirms the impact: 69% of coordinators abandon the workflow after Route Assignment and lose 31 min a day to workarounds like WhatsApp.
+- **Problem you are solving , one sentence describing the specific friction this initiative removes:** Route changes take 8–15 minutes to reach drivers and stop status takes 20–60 minutes to come back to the dispatch board, so Fleet Dispatchers can't trust RouteLogic and run the day through WhatsApp instead.
+- **Strategic outcome , what behaviour change do you expect, and how does it map to retention / revenue / churn?:** Coordinators finish route assignment and follow-up inside RouteLogic instead of using WhatsApp. This cuts the 31 minutes a day lost to manual workarounds (workflow efficiency, the ROI the buyer sees) and maps to retention: when coordinators run the day in RouteLogic again, enterprise accounts have less reason to leave for leaner competitors at renewal, which is the churn named in the M1 Problem Hook.
+- **Primary success metric (initiative signal) , the leading indicator that tells you the gap is closing:** The percentage of coordinators that abandon the workflow after Route Assignment reduced from 69% to 55%, a 14-point drop (about 20% relative). Supporting signal: time for a route change to reach the drivers drops from 8-15 minutes (BUG-2044) to under a minute.
+- **Guardrail metric (product signal) , the metric that must NOT drop; it protects your existing base:** Manager CSAT on Reporting (4.5) and Compliance (3.9) must not fall below the "OK" band (3.5). Managers are the satisfied users, so simplifying the frontline must not break their tools.
+- **Decision window , how much time or data before you scale, pivot, or kill? minimum threshold to proceed?:** I would run an 8-week pilot with a group of enterprise accounts: about 4 weeks for coordinators to move off WhatsApp, then about 4 weeks of steady product usage tracking.
+Scale: Route changes reach drivers in under one minute and Abandonment after Route Assignment falls to 55%. Manager CSAT on Reporting and Compliance must stay at 3.5 or above.
+Iterate: Route changes reach drivers in under one minute and abandonment falls but lands between 55% and 64%. Sync is helping but isn't enough on its own. Extend the pilot 4 weeks and ask coordinators what still sends them to WhatsApp.
+Pivot: Route changes reach drivers in under one minute but abandonment stays above 64%. Delayed sync was not the primary reason coordinators leave, so the hypothesis is wrong. Look at Log Compliance Check next (14.6 mins vs. a 3-min benchmark).
+Kill: Any Manager CSAT guardrail falls below 3.5. Roll back the change, because fixing the frontline is breaking the tools the satisfied users rely on.
+Not a test result: Route changes still take more than one minute to reach drivers. The fix didn't ship as designed, so the hypothesis hasn't been tested. Pause the pilot clock until engineering hits the target, then restart the 8 weeks.
+- **Draft your full hypothesis sentence , one to three sentences; quote the metric, name the persona, name the outcome:** Based on interviews showing route changes take 8–15 minutes to reach drivers, so the team runs dispatch through WhatsApp, and data showing 69% of coordinators abandon the workflow after Route Assignment, I believe that syncing route changes and stop status in real time for the Fleet Dispatcher will move daily dispatch back into RouteLogic, as measured by a 14-point (≈20% relative) reduction in post-assignment abandonment (69% → 55%). I will protect Manager CSAT on Reporting and Compliance and will make a go/no-go decision after an 8-week pilot.
