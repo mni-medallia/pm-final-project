@@ -101,7 +101,7 @@
   </section>
 </div>
 
-<p class="help"><b>Try the core flow:</b> (1) Click <i>Reassign stops</i> and move a stop from R-14 to Ben. Both routes show <i>Sent</i>. (2) On Ben's phone, tap the push alert. The board flips to <i>Received ✓</i> and the confirmation banner (Screen 3) appears. (3) Mark a stop Delivered. It reaches the board in about 3 s. (4) Switch a driver Offline and click <i>Skip 3 min</i>. The board shows <i>Last synced X min ago</i> and <i>Unconfirmed</i> rather than a stale "In progress".</p>
+<p class="help"><b>Try the core flow:</b> (1) Click <i>Reassign stops</i> and move a stop from R-14 to Ben. Both routes show <i>Sent</i>. (2) On Ben's phone, tap the push alert. The board flips to <i>Received ✓</i> and the confirmation banner (Screen 3) appears. (3) Mark a stop Delivered. It reaches the board in about 3 s. (4) Switch a driver Offline and click <i>Skip 3 min</i>. The board shows <i>Last synced X min ago</i> and <i>Unconfirmed</i> rather than a stale "In progress". (5) While offline, mark a stop Delivered. It's saved on the phone. Switch back Online and it reaches the board with its original time, labelled as sent late. (6) Go offline, mark a stop, then <i>Close app</i>, go Online and <i>Open app</i>. The saved tap survived and sends on open.</p>
 
 <dialog id="dlg" aria-labelledby="dlg-h">
   <form method="dialog" id="dlg-form">
@@ -123,7 +123,7 @@ function initialState() {
   return {
     clock: 0, tally: 0, banner: null,
     phoneDriver: "Ben",
-    drivers: { Ana: { online: true, last: 0 }, Ben: { online: true, last: 0 }, Chris: { online: true, last: 0 } },
+    drivers: { Ana: { online: true, appOpen: true, last: 0 }, Ben: { online: true, appOpen: true, last: 0 }, Chris: { online: true, appOpen: true, last: 0 } },
     routes: [
       { id: "R-14", driver: "Ana", version: 1, sync: "synced", sentAt: null, receivedAt: null,
         stops: [stop("s1", "Harbor Foods", "delivered", -900), stop("s2", "Elm St Pharmacy"), stop("s3", "Northgate Depot"), stop("s4", "Bayview Clinic")] },
@@ -135,7 +135,8 @@ function initialState() {
     phoneView: {},      // driver -> { routeId, version, stopIds }
     pushes: [],         // { driver, routeId, version, due, shown }
     events: [],         // { due, apply }
-    phoneMsg: {}
+    phoneMsg: {},
+    held: { Ana: [], Ben: [], Chris: [] }   // M6: taps saved to phone storage (simulated)
   };
 }
 let S = initialState();
@@ -154,7 +155,7 @@ const isStale = d => S.clock - S.drivers[d].last > STALE_AFTER;
 function advance(sec) {
   for (let i = 0; i < sec; i++) {
     S.clock++;
-    for (const [name, d] of Object.entries(S.drivers)) if (d.online) d.last = S.clock;   // device contact
+    for (const [name, d] of Object.entries(S.drivers)) if (d.online && d.appOpen) d.last = S.clock;   // device contact
     S.pushes.forEach(p => { if (!p.shown && S.clock >= p.due && S.drivers[p.driver].online) p.shown = true; });
     const due = S.events.filter(e => S.clock >= e.due);
     S.events = S.events.filter(e => S.clock < e.due);
@@ -195,7 +196,11 @@ function fetchRoute(driver) {
 
 function markStop(driver, stopId, status) {
   const r = routeOf(driver), view = S.phoneView[driver];
-  if (!S.drivers[driver].online) return;
+  if (!S.drivers[driver].online) {             // M6: hold the tap with its time
+    if (!S.held[driver].some(h => h.stopId === stopId)) S.held[driver].push({ stopId, status, at: S.clock });
+    S.phoneMsg[driver] = null;
+    return render();
+  }
   if (view.version !== r.version) {            // FR7: block updates on superseded route
     S.phoneMsg[driver] = "Route updated: reload before marking stops.";
     return render();
@@ -209,6 +214,21 @@ function markStop(driver, stopId, status) {
     S.phoneMsg[driver] = null;
   }});
   render();
+}
+
+function flushHeld(driver) {                   // M6: send held taps on reconnect
+  const r = routeOf(driver), queue = S.held[driver];
+  S.held[driver] = [];
+  const moved = [];
+  queue.forEach(h => {
+    const stop = r.stops.find(s => s.id === h.stopId);
+    if (!stop) { moved.push(S.routes.flatMap(x => x.stops).find(s => s.id === h.stopId)?.name || h.stopId); return; }
+    stop.localPending = h.status;
+    S.events.push({ due: S.clock + STATUS_DELAY, apply: () => {
+      stop.status = h.status; stop.at = h.at; stop.syncedIn = S.clock - h.at; delete stop.localPending;
+    }});
+  });
+  S.phoneMsg[driver] = moved.length ? `${moved.join(", ")} was reassigned while you were offline. Call dispatch.` : null;
 }
 
 /* ---------- rendering ---------- */
@@ -231,7 +251,7 @@ function boardHTML() {
     return `<article class="route${stale ? " stale" : ""}" aria-label="Route ${r.id}">
       <div class="route-head"><b>${r.id}</b><span class="meta">${esc(r.driver)} · v${r.version}</span></div>
       ${syncChip(r)}
-      <ul class="stops">${r.stops.map(s => `<li><span>${esc(s.name)}${s.syncedIn != null ? `<br><span class="meta">synced in ${s.syncedIn} s</span>` : ""}</span>${stopChip(s, stale, last)}</li>`).join("")}</ul>
+      <ul class="stops">${r.stops.map(s => `<li><span>${esc(s.name)}${s.syncedIn != null ? `<br><span class="meta">${s.syncedIn > 60 ? `sent ${Math.round(s.syncedIn / 60)} min later (held on phone)` : `synced in ${s.syncedIn} s`}</span>` : ""}</span>${stopChip(s, stale, last)}</li>`).join("")}</ul>
     </article>`;
   }).join("");
 }
@@ -243,8 +263,24 @@ function bannerHTML() {
     <small>Received ✓ ${hm(b.at)}. Before: 8–15 min with no alert, then a WhatsApp retype and a phone call.</small></div>`;
 }
 
+function closedPhoneHTML(d) {
+  const drv = S.drivers[d], push = S.pushes.find(p => p.driver === d && p.shown), n = S.held[d].length;
+  const tabs = Object.keys(S.drivers).map(x =>
+    `<button type="button" data-k="tab-${x}" aria-pressed="${x === d}">${x}</button>`).join("");
+  return `<div class="tabs" role="group" aria-label="Choose driver phone">${tabs}</div>
+  <div class="phone">
+    <div class="row"><span class="label">${esc(d)}'s phone · app closed</span>
+      <label class="switch"><input type="checkbox" data-k="online" ${drv.online ? "checked" : ""}> ${drv.online ? "Online" : "Offline"}</label></div>
+    ${push ? `<button type="button" class="push" data-k="push-closed">🔔 Route ${push.routeId} updated (${push.text}). Tap to open</button>` : ""}
+    ${n ? `<div class="notice" role="status">${n} update${n > 1 ? "s" : ""} saved in phone storage. ${n > 1 ? "They send" : "It sends"} when the app next opens with signal.</div>` : ""}
+    <p class="meta">The app is closed or the phone restarted. Held taps are kept in phone storage, not app memory.</p>
+    <button type="button" class="primary" data-k="open-app">Open app</button>
+  </div>`;
+}
+
 function phoneHTML() {
   const d = S.phoneDriver, drv = S.drivers[d], r = routeOf(d), view = S.phoneView[d];
+  if (!drv.appOpen) return closedPhoneHTML(d);
   const outdated = view.version !== r.version;
   const push = S.pushes.find(p => p.driver === d && p.shown);
   const stops = view.stopIds.map(id => S.routes.flatMap(x => x.stops).find(s => s.id === id)).filter(Boolean);
@@ -253,16 +289,19 @@ function phoneHTML() {
   return `<div class="tabs" role="group" aria-label="Choose driver phone">${tabs}</div>
   <div class="phone">
     <div class="row"><span class="label">${esc(d)}'s phone</span>
-      <label class="switch"><input type="checkbox" data-k="online" ${drv.online ? "checked" : ""}> ${drv.online ? "Online" : "Offline"}</label></div>
-    ${!drv.online ? `<div class="notice">No connection. Status updates can't send (offline queue is out of scope, W1). Dispatch will see "Last synced" after 2 min.</div>` : ""}
+      <label class="switch"><input type="checkbox" data-k="online" ${drv.online ? "checked" : ""}> ${drv.online ? "Online" : "Offline"}</label>
+      <button type="button" data-k="close-app">Close app</button></div>
+    ${!drv.online ? `<div class="notice">No signal. You can still mark stops: they're saved on this phone and sent when signal returns.</div>` : ""}
+    ${S.held[d].length ? `<div class="notice" role="status">${S.held[d].length} update${S.held[d].length > 1 ? "s" : ""} saved on this phone, waiting for signal. Safe to close the app.</div>` : ""}
     ${push ? `<button type="button" class="push" data-k="push">🔔 Route ${push.routeId} updated (${push.text}). Tap to open</button>` : ""}
     ${outdated && !push && drv.online ? `<div class="notice">A newer route version exists. <button type="button" data-k="reload">Reload</button></div>` : ""}
     ${S.phoneMsg[d] ? `<div class="notice" role="status">${esc(S.phoneMsg[d])}</div>` : ""}
     <div class="row"><b>${view.routeId}</b><span class="meta">version ${view.version}${outdated ? " (outdated)" : ""}</span></div>
     <ul class="stops">${stops.map(s => `<li><span>${esc(s.name)}</span>${
       s.status !== "pending" ? stopChip(s) :
+      S.held[d].some(h => h.stopId === s.id) ? `<span class="chip warn">Saved on phone · not sent</span>` :
       s.localPending ? `<span class="chip info">Syncing…</span>` :
-      `<span class="stop-actions"><button type="button" data-k="del-${s.id}" ${drv.online ? "" : "disabled"}>Delivered</button><button type="button" data-k="fail-${s.id}" ${drv.online ? "" : "disabled"}>Failed</button></span>`
+      `<span class="stop-actions"><button type="button" data-k="del-${s.id}">Delivered</button><button type="button" data-k="fail-${s.id}">Failed</button></span>`
     }</li>`).join("")}</ul>
   </div>`;
 }
@@ -289,6 +328,13 @@ document.addEventListener("click", e => {
   if (!k) return;
   if (k === "open-reassign") return openDialog();
   if (k.startsWith("tab-")) { S.phoneDriver = k.slice(4); return render(); }
+  if (k === "close-app") { S.drivers[S.phoneDriver].appOpen = false; return render(); }
+  if (k === "open-app" || k === "push-closed") {
+    const d = S.drivers[S.phoneDriver]; d.appOpen = true;
+    if (d.online) { d.last = S.clock; flushHeld(S.phoneDriver); }
+    if (k === "push-closed") return fetchRoute(S.phoneDriver);
+    return render();
+  }
   if (k === "push" || k === "reload") return fetchRoute(S.phoneDriver);
   if (k.startsWith("del-")) return markStop(S.phoneDriver, k.slice(4), "delivered");
   if (k.startsWith("fail-")) return markStop(S.phoneDriver, k.slice(5), "failed");
@@ -297,7 +343,11 @@ document.addEventListener("change", e => {
   if (e.target.dataset.k === "online") {
     const d = S.drivers[S.phoneDriver];
     d.online = e.target.checked;
-    if (d.online) { d.last = S.clock; S.pushes.forEach(p => { if (p.driver === S.phoneDriver && S.clock >= p.due) p.shown = true; }); }
+    if (d.online) {
+      d.last = S.clock;
+      S.pushes.forEach(p => { if (p.driver === S.phoneDriver && S.clock >= p.due) p.shown = true; });
+      if (d.appOpen) flushHeld(S.phoneDriver);
+    }
     render();
   }
 });
