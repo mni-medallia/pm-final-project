@@ -83,10 +83,10 @@ _The 10% explore bets plus the rest of the backlog, held as outcomes. Fill-Ins w
 _Framework: M4 Simplified PRD (big picture → details → logistics), scoped by the MoSCoW below. Kill test: "If we remove this, can the Dispatcher still run a route change and a delivery confirmation entirely in RouteLogic?"_
 
 **MoSCoW (approved)**
-- **Must:** M1 reassign → push alert to driver ≤ 60 s (p90) · M2 alert opens the updated route · M3 "Received" = the driver app fetched the updated route version (not a push-delivery receipt) · M4 Delivered/Failed reaches the board ≤ 60 s (p90) · M5 staleness flag from the last-contact time ("Last synced X min ago" after 2 min of silence)
+- **Must:** M1 reassign → push alert to driver ≤ 60 s (p90) · M2 alert opens the updated route · M3 "Received" = the driver app fetched the updated route version (not a push-delivery receipt) · M4 Delivered/Failed reaches the board ≤ 60 s (p90) · M5 staleness flag from the last-contact time ("Last synced X min ago" after 2 min of silence) · M6 hold & send: a Delivered/Failed tap made with no signal is kept on the phone with its tap time and sent automatically on reconnect _(added after prototype testing; see decision log)_
 - **Should:** S1 unacknowledged-alert escalation + one-click call · S2 change diff in the alert · S3 delivery timestamp + confirmer on each stop
 - **Could:** C1 distinct alert sound · C2 Failed-reason picker · C3 bulk reassign · C4 "changed in last 15 min" filter
-- **Won't (now):** W1 offline queue/catch-up · W2 rollout beyond 3 pilot accounts · W3 in-app chat · W4 proof-of-delivery photos · W5 predictive ETA, compliance pre-fill · W6 changes to manager reports/dashboards · W7 customer notifications
+- **Won't (now):** W1 durable offline queue (survives app close or phone restart) and long-outage bulk catch-up · W2 rollout beyond 3 pilot accounts · W3 in-app chat · W4 proof-of-delivery photos · W5 predictive ETA, compliance pre-fill · W6 changes to manager reports/dashboards · W7 customer notifications
 
 ### 1. The Big Picture
 
@@ -108,7 +108,7 @@ _Framework: M4 Simplified PRD (big picture → details → logistics), scoped by
 1. **As a** Fleet Dispatcher, **I want** a reassigned route to alert the driver immediately **so that** they turn before driving the wrong way and I don't have to retype the change into WhatsApp.
    - *AC:* Saving a reassignment sets the route to **Sent** with a timestamp. The driver's phone receives a push alert ≤ 60 s (p90). The Dispatcher enters the change once and nowhere else.
 2. **As a** driver on the road, **I want** the alert to open my updated route in one tap **so that** I'm not reading a chat thread while driving.
-   - *AC:* Tapping the alert opens the latest route version (stop list + order) with no extra navigation. Opening it flips the board card to **Received ✓ HH:MM**. Stops on an old route version can't be marked.
+   - *AC:* Tapping the alert opens the latest route version (stop list + order) with no extra navigation. Opening it flips the board card to **Received ✓ HH:MM**. Stops on an old route version can't be marked. With no signal, a Delivered/Failed tap still works: the stop shows **Saved on phone · not sent**, and it sends by itself when signal returns.
 3. **As a** Fleet Dispatcher, **I want** delivered and failed stops to appear on the board within a minute, and to be told when a driver's data is stale, **so that** I can answer customers and plan the next reassignment from the board instead of the chat ("I can't trust the board", UXR-09).
    - *AC:* Delivered/Failed shows on the board ≤ 60 s (p90) with the time it happened. If the device has been silent > 2 min, the route shows **Last synced X min ago** and its open stops show **Unconfirmed**. They are never shown as current "In progress".
 
@@ -132,6 +132,7 @@ _Framework: M4 Simplified PRD (big picture → details → logistics), scoped by
 | FR6 (M4/M5) | Every status on the board must come from a device event with a timestamp. No status is inferred. | 0 statuses without a source event |
 | FR7 (M2) | The driver app can't submit a stop status against a superseded route version; it forces a refresh first. | 0 updates applied to stale versions |
 | FR8 (scope) | The feature is behind a flag for the 3 pilot accounts only. | 0 non-pilot accounts exposed |
+| FR9 (M6) | A Delivered/Failed tap with no signal is held on the phone with its original tap time and sent automatically on reconnect. The board shows the tap time as the delivery time and labels the late arrival. | 100% of held taps reach the board ≤ 60 s after reconnect (while the app stays open); 0 held taps silently dropped |
 
 **Smart behaviors**
 
@@ -144,6 +145,9 @@ _Framework: M4 Simplified PRD (big picture → details → logistics), scoped by
 | Device reconnects | Staleness clears; if a newer version is waiting, the app fetches it and the chip goes to **Received ✓** |
 | Driver marks Delivered/Failed on the current version | Stop updates on the board with event time and "synced in N s" |
 | Driver taps a stop on an outdated version | Driver app shows "Route updated: reload" and blocks the update until the fetch |
+| Driver taps Delivered/Failed with no signal | Phone keeps the tap with its time, shows **Saved on phone · not sent**, and a banner "N updates waiting for signal. Keep the app open". The board keeps showing **Unconfirmed** (never guesses) |
+| Phone regains signal with held taps | Each held tap is sent; the board shows "Delivered 10:34 · sent 7 min later (no signal)" |
+| A held tap is for a stop that was reassigned while the driver was offline | Not applied. The phone shows "Elm St Pharmacy was reassigned while you were offline. Call dispatch", and the stop stays with its new driver |
 | Dispatcher tries to reassign a stop already Delivered | Not selectable; Delivered stops can't be moved |
 
 **Technical constraints (what not to build in the prototype)**
@@ -154,9 +158,11 @@ _Framework: M4 Simplified PRD (big picture → details → logistics), scoped by
 
 ### 3. The Logistics
 
-**Features out (Won't Have now):** offline queue and catch-up (W1, B11 full rollout in Next) · accounts beyond the 3 pilots (W2) · in-app chat (W3; it would rebuild WhatsApp inside RouteLogic) · proof-of-delivery photos (W4) · predictive ETA (B7) and compliance pre-fill (B1a) (W5) · any manager report or dashboard change (W6, protects the CSAT guardrail) · customer notifications (W7). The Should and Could items stay out of the prototype.
+**Features out (Won't Have now):** durable offline queue that survives app close or phone restart, plus long-outage bulk catch-up (W1, B11 full rollout in Next) · accounts beyond the 3 pilots (W2) · in-app chat (W3; it would rebuild WhatsApp inside RouteLogic) · proof-of-delivery photos (W4) · predictive ETA (B7) and compliance pre-fill (B1a) (W5) · any manager report or dashboard change (W6, protects the CSAT guardrail) · customer notifications (W7). The Should and Could items stay out of the prototype.
 
 **Edge cases**
+- **Driver delivers in a dead zone (found in prototype testing):** without M6 the tap had nowhere to go, so the stop stayed **Unconfirmed** forever and the Dispatcher went back to WhatsApp to confirm. That's the same distrust behind 70% of drivers keeping a paper manifest "in case the app dies". Now handled by M6/FR9.
+- **Driver closes the app or restarts the phone while taps are held:** in this cycle the taps are lost (the durable queue is W1). The phone warns "Keep the app open" while anything is held, and the stop stays **Unconfirmed** on the board, so nothing false is shown.
 - **Driver offline when the route is reassigned:** the route stays **Sent**, and the staleness flag appears after 2 min. On reconnect the app fetches the new version and the chip goes to **Received ✓**.
 - **Push notifications disabled on the driver's phone:** no alert arrives, so the route stays **Sent**. That is truthful, and the Dispatcher calls. We never fake **Received**.
 - **Status events arrive out of order or twice:** the latest event time wins, and duplicates are ignored by event ID.
@@ -169,9 +175,10 @@ _Framework: M4 Simplified PRD (big picture → details → logistics), scoped by
 |---|---|---|
 | 2026-11-30 | **Received** = the driver app fetched the updated route, not a push-delivery receipt (M3) | Background push receipts on iOS/Android are unreliable and would create false *Sent* states, sending the Dispatcher back to phoning drivers. A fetch is certain and is the moment the driver actually has the route. Removes an open-ended cross-platform build. |
 | 2026-11-30 | Staleness comes from the last-contact time M4 already records (M5); B5 Step Progress Indicator moved from Now to Next | No new heartbeat service, and Eng 1's week 3 stays free so sync is live by mid-week 3. That leaves about 2 weeks of pilot data before the week-4 readout. |
+| 2026-11-30 | **Found in prototype:** add M6 hold & send, and narrow W1 to a *durable* queue | Testing the prototype showed that a delivery tapped in a dead zone had nowhere to go: the stop stayed **Unconfirmed** forever and the Dispatcher went back to WhatsApp to confirm it. The original "no offline queue" cut (W1) had quietly created that hole. A small in-memory hold sent on reconnect closes it; the durable queue (surviving app close or restart) stays in B11 full rollout. |
 
 **Evals (pilot targets)**
-1. **Status accuracy:** in a weekly CS-lead audit of 200 random stops against the device event log, ≥ 99% of board statuses match, and 0 statuses lack a source event (FR6).
+1. **Status accuracy:** in a weekly CS-lead audit of 200 random stops against the device event log, ≥ 99% of board statuses match, 0 statuses lack a source event (FR6), and 100% of taps held offline arrive with their original tap time (FR9).
 2. **Time-on-task:** median time from reassignment to **Received ✓** < 2 min, down from 8–15 min plus a WhatsApp retype and a phone call. p90 alert ≤ 60 s and p90 stop-status sync ≤ 60 s.
 3. **Safety trigger:** the staleness flag fires in 100% of tests where a device is offline for more than 2 min, with 0 stale stops shown as "In progress". As a check that the workaround is going away, WhatsApp route-change messages per pilot account drop ≥ 50% against the CS lead's week-1 baseline.
 
@@ -181,4 +188,4 @@ _A visual or interactive model of your proposed solution._
 
 **Prototype:** [`04-roadmap/prototype.html`](prototype.html), a single self-contained file. Open it in any browser.
 
-It demonstrates the Two-Way Live Sync core loop. A Dispatcher reassigns stops, the driver gets a push alert and opens the route, and the board flips to **Received ✓** with a confirmation (no WhatsApp, no call). A Delivered/Failed tap reaches the board in seconds, and an offline driver triggers the honest **Last synced X min ago / Unconfirmed** flag instead of a stale "In progress".
+It demonstrates the Two-Way Live Sync core loop. A Dispatcher reassigns stops, the driver gets a push alert and opens the route, and the board flips to **Received ✓** with a confirmation (no WhatsApp, no call). A Delivered/Failed tap reaches the board in seconds, an offline driver triggers the honest **Last synced X min ago / Unconfirmed** flag instead of a stale "In progress", and a delivery tapped in a dead zone is held on the phone and reaches the board with its original time on reconnect (M6).
