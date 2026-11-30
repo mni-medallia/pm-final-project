@@ -82,7 +82,7 @@
 <p class="mix" id="mix"></p>
 
 <main class="lanes">
-  <section class="lane" aria-labelledby="h-now"><h2 id="h-now">Now</h2><p class="hint">This cycle: beat the WhatsApp workaround with two-way sync (B11a + B6), plus B5 at Effort 1</p><div id="lane-Now"></div></section>
+  <section class="lane" aria-labelledby="h-now"><h2 id="h-now">Now</h2><p class="hint">This cycle: beat the WhatsApp workaround with two-way sync (B11a + B6); live by mid-week 3</p><div id="lane-Now"></div></section>
   <section class="lane" aria-labelledby="h-next"><h2 id="h-next">Next</h2><p class="hint">1–2 cycles out: scoping started</p><div id="lane-Next"></div></section>
   <section class="lane" aria-labelledby="h-later"><h2 id="h-later">Later</h2><p class="hint">Explore bets + rest of backlog, held as outcomes</p><div id="lane-Later"></div></section>
 </main>
@@ -103,11 +103,6 @@ const ITEMS = [
     metric:"Primary: abandonment after Route Assignment 69% → 55%. Status lag 20–60 min → < 1 min.",
     ships:"Delivered / failed / in-progress stop status pushed from the driver app to the dispatch board in near real time. Feature-flagged to the 3 pilot accounts. Eng 2.",
     done:"p90 from stop completion to board update < 60 s, and pilot dispatchers stop asking for delivery confirmations in WhatsApp. Weeks 1–4." },
-  { id:"B5", feature:"Step Progress Indicator", value:4, effort:1, quadrant:"Quick Win", bucket:70, lane:"Now",
-    rationale:"At Effort 1 it fits this cycle: it shows dispatchers where they are in the current flow and gets a cheap A/B read on abandonment.",
-    metric:"Primary: abandonment after Route Assignment, measured with an A/B test inside the pilot.",
-    ships:"A 4-step indicator (Assign → Comply → Dispatch → Track) on the current flow, A/B tested within the pilot. Eng 1 + designer.",
-    done:"Shipped to half of pilot users, with an abandonment comparison ready at the end of week 4. Week 3." },
   { id:"B1a", feature:"One-Click Compliance Checklist v1", value:4, effort:3, quadrant:"Major Project", bucket:70, lane:"Next",
     rationale:"The 14.6-min compliance step still drives abandonment, but it is too much to build alongside two-way sync this cycle. It's first up once dispatchers trust the board.",
     metric:"Primary: abandonment 69% → 55%. Guardrail: Compliance CSAT ≥ 3.5.",
@@ -116,6 +111,10 @@ const ITEMS = [
     rationale:"Take real-time status to all accounts once the pilot holds.",
     metric:"Status lag < 1 min for all accounts; WhatsApp groups go quiet beyond the pilot.",
     scope:"Roll out real-time stop status to all accounts and add offline queue and catch-up for dead zones." },
+  { id:"B5", feature:"Step Progress Indicator", value:4, effort:1, quadrant:"Quick Win", bucket:70, lane:"Next",
+    rationale:"Cheap abandonment lever, moved out of Now so Eng 1's week 3 stays as buffer: two-way sync must be live by mid-week 3 to leave ~2 weeks of pilot data.",
+    metric:"Primary: abandonment after Route Assignment, measured with an A/B test.",
+    scope:"A 4-step indicator (Assign → Comply → Dispatch → Track) on the live-sync flow, shipped as an A/B test against abandonment." },
   { id:"B7", feature:"Contextual AI ETA Display", value:3, effort:2, quadrant:"Fill-In", bucket:10, lane:"Later",
     rationale:"Only 11% adoption. ETAs become trustworthy only after B11 makes stop status real-time.",
     metric:"ETA adoption 11% → 40%. Depends on B11.",
