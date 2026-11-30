@@ -82,7 +82,7 @@
 <p class="mix" id="mix"></p>
 
 <main class="lanes">
-  <section class="lane" aria-labelledby="h-now"><h2 id="h-now">Now</h2><p class="hint">This cycle: one major project v1 + one quick win</p><div id="lane-Now"></div></section>
+  <section class="lane" aria-labelledby="h-now"><h2 id="h-now">Now</h2><p class="hint">This cycle: beat the WhatsApp workaround with two-way sync (B11a + B6), plus B5 at Effort 1</p><div id="lane-Now"></div></section>
   <section class="lane" aria-labelledby="h-next"><h2 id="h-next">Next</h2><p class="hint">1–2 cycles out: scoping started</p><div id="lane-Next"></div></section>
   <section class="lane" aria-labelledby="h-later"><h2 id="h-later">Later</h2><p class="hint">Explore bets + rest of backlog, held as outcomes</p><div id="lane-Later"></div></section>
 </main>
@@ -93,31 +93,41 @@
 
 <script>
 const ITEMS = [
-  { id:"B1a", feature:"One-Click Compliance Checklist v1", value:4, effort:3, quadrant:"Major Project", bucket:70, lane:"Now",
-    rationale:"The 14.6-min compliance step right after Route Assignment is where coordinators drop off. This v1 targets the abandonment metric directly.",
-    metric:"Primary: abandonment after Route Assignment 69% → 55%. Guardrail: Compliance CSAT ≥ 3.5.",
-    ships:"Compliance form pre-filled from the dispatch record (vehicle, driver, route, hours). The dispatcher only confirms exceptions. Feature-flagged to the 3 pilot accounts.",
-    done:"Median compliance step ≤ 5 min (from 14.6), abandonment trending toward 55%, pilot-manager Compliance CSAT ≥ 3.5. Weeks 1–4, readout end of week 4." },
   { id:"B6", feature:"Driver Alert Notifications", value:5, effort:2, quadrant:"Quick Win", bucket:70, lane:"Now",
-    rationale:"Fixes the no-push half of BUG-2044: drivers stop driving the wrong way, which is the moment of misery.",
+    rationale:"Fixes BUG-2044 (no push, 8–15 min lag), the outbound half of the WhatsApp workaround: no more retyping changes or calling drivers.",
     metric:"Supporting signal: route change reaches the driver in < 1 min (from 8–15 min). Feeds the primary abandonment metric.",
-    ships:"Push alert to the driver app the moment a dispatcher reassigns a route, shipped with the BUG-2044 sync fix.",
+    ships:"Push alert to the driver app the moment a dispatcher reassigns a route, shipped with the BUG-2044 route-sync fix. Eng 1 + designer.",
     done:"p90 from reassignment to driver alert < 60 s across the 3 pilot accounts, zero silent reassignments. Weeks 1–2." },
-  { id:"B1", feature:"One-Click Compliance Checklist (full rollout)", value:5, effort:4, quadrant:"Major Project", bucket:70, lane:"Next",
-    rationale:"Roll out to all accounts once B1a shows lower abandonment without pushing Compliance CSAT under 3.5.",
-    metric:"Primary: abandonment 69% → 55% at full scale. Guardrail: Compliance CSAT ≥ 3.5.",
-    scope:"Take B1a to all accounts, add edge-case fields, and fix stop-status latency (BUG-2072) so pre-filled data is current." },
-  { id:"B5", feature:"Step Progress Indicator", value:4, effort:1, quadrant:"Quick Win", bucket:70, lane:"Next",
-    rationale:"A cheap abandonment lever, but it should label the shorter flow B1a creates. Scoping has started.",
-    metric:"Primary: abandonment after Route Assignment, measured with an A/B test.",
-    scope:"A 4-step indicator (Assign → Comply → Dispatch → Track) on the new B1 flow, shipped as an A/B test." },
+  { id:"B11a", feature:"Live Stop-Status Sync v1 (BUG-2072)", value:5, effort:3, quadrant:"Major Project", bucket:70, lane:"Now",
+    rationale:"Fixes the inbound half of the WhatsApp workaround: delivery confirmations and board reconciliation. Restores \"I can trust the board\" (UXR-09).",
+    metric:"Primary: abandonment after Route Assignment 69% → 55%. Status lag 20–60 min → < 1 min.",
+    ships:"Delivered / failed / in-progress stop status pushed from the driver app to the dispatch board in near real time. Feature-flagged to the 3 pilot accounts. Eng 2.",
+    done:"p90 from stop completion to board update < 60 s, and pilot dispatchers stop asking for delivery confirmations in WhatsApp. Weeks 1–4." },
+  { id:"B5", feature:"Step Progress Indicator", value:4, effort:1, quadrant:"Quick Win", bucket:70, lane:"Now",
+    rationale:"At Effort 1 it fits this cycle: it shows dispatchers where they are in the current flow and gets a cheap A/B read on abandonment.",
+    metric:"Primary: abandonment after Route Assignment, measured with an A/B test inside the pilot.",
+    ships:"A 4-step indicator (Assign → Comply → Dispatch → Track) on the current flow, A/B tested within the pilot. Eng 1 + designer.",
+    done:"Shipped to half of pilot users, with an abandonment comparison ready at the end of week 4. Week 3." },
+  { id:"B1a", feature:"One-Click Compliance Checklist v1", value:4, effort:3, quadrant:"Major Project", bucket:70, lane:"Next",
+    rationale:"The 14.6-min compliance step still drives abandonment, but it is too much to build alongside two-way sync this cycle. It's first up once dispatchers trust the board.",
+    metric:"Primary: abandonment 69% → 55%. Guardrail: Compliance CSAT ≥ 3.5.",
+    scope:"A compliance form pre-filled from the now-accurate dispatch record, with the dispatcher confirming exceptions only, for the 3 pilot accounts." },
+  { id:"B11", feature:"Live Stop-Status Sync (full rollout)", value:5, effort:4, quadrant:"Major Project", bucket:70, lane:"Next",
+    rationale:"Take real-time status to all accounts once the pilot holds.",
+    metric:"Status lag < 1 min for all accounts; WhatsApp groups go quiet beyond the pilot.",
+    scope:"Roll out real-time stop status to all accounts and add offline queue and catch-up for dead zones." },
   { id:"B7", feature:"Contextual AI ETA Display", value:3, effort:2, quadrant:"Fill-In", bucket:10, lane:"Later",
-    rationale:"Only 11% adoption, and the ETAs rest on stop status that arrives 20–60 min late (BUG-2072). Revisit once sync is fixed.",
-    metric:"ETA adoption 11% → 40%. Depends on the BUG-2072 fix.",
-    outcome:"Dispatchers trust predictive ETA enough to act on it inline once stop status is real-time.",
+    rationale:"Only 11% adoption. ETAs become trustworthy only after B11 makes stop status real-time.",
+    metric:"ETA adoption 11% → 40%. Depends on B11.",
+    outcome:"Dispatchers trust predictive ETA enough to act on it inline, on top of real-time status.",
     source:"Data science / AI team, plus the 11% adoption telemetry" },
+  { id:"B1", feature:"One-Click Compliance Checklist (full rollout)", value:5, effort:4, quadrant:"Major Project", bucket:70, lane:"Later",
+    rationale:"Roll out to all accounts only after B1a proves lower abandonment with Compliance CSAT ≥ 3.5.",
+    metric:"Primary: abandonment at full scale. Guardrail: Compliance CSAT ≥ 3.5.",
+    outcome:"Every account clears compliance in ≤ 5 min (from 14.6) without Compliance CSAT dropping below 3.5.",
+    source:"Team goal \"cut compliance friction\"; time study of the compliance step" },
   { id:"B4", feature:"Mobile-First Coordinator Dashboard", value:4, effort:5, quadrant:"Major Project", bucket:20, lane:"Later",
-    rationale:"A new channel is too big for 2 engineers, and it would spread stale sync to mobile before BUG-2044/2072 are fixed.",
+    rationale:"A new channel is too big for 2 engineers, and it only pays off once sync is reliable.",
     metric:"Abandonment for coordinators away from the desk.",
     outcome:"Dispatchers away from the desk can reassign and clear compliance in 2 taps.",
     source:"Field coordinators in discovery interviews; Sales asks for mobile parity" },
@@ -138,7 +148,7 @@ const ITEMS = [
     rationale:"Managers are already satisfied. Spending 2 engineers on exec dashboards does nothing for the Dispatcher's 69% abandonment.",
     metric:"No link to the primary metric." },
   { id:"B10", feature:"In-App Coordinator Training", value:2, effort:3, quadrant:"Time Sinker", bucket:20, lane:"Cut",
-    rationale:"The root cause is the 14.6-min compliance step and sync lag, not missing training. Fix the flow first.",
+    rationale:"The root cause is broken two-way sync and a 14.6-min compliance step, not missing training. Fix the flow first.",
     metric:"No link to the primary metric until the flow is fixed." }
 ];
 
@@ -188,7 +198,7 @@ function mix(items) {
 const now = ITEMS.filter(i => i.lane === "Now");
 const active = ITEMS.filter(i => i.lane !== "Cut");
 document.getElementById("mix").innerHTML =
-  `<strong>Now lane mix (70 / 20 / 10): ${mix(now)}</strong>. Both Now items are Core: fix the core flow before extending it, and no explore bet scored Value 4–5. ` +
+  `<strong>Now lane mix (70 / 20 / 10): ${mix(now)}</strong>. All Now items are Core: repair the core dispatch loop to beat the WhatsApp workaround before extending anything, and no explore bet scored Value 4–5. ` +
   `Whole active roadmap (${active.length} items): ${mix(active)}.`;
 
 const root = document.documentElement, btn = document.getElementById("themeToggle");
