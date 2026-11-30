@@ -21,7 +21,7 @@ _Sequencing decision: Now targets the WhatsApp workaround (UXR-02, "the real sys
 | B2 | Smart Daily Report Auto-Fill | 3 | 4 | Time Sinker | 10 Explore | Cut | Daily reporting is not the abandonment step, and AI-generated reports put the 4.5 Reporting CSAT guardrail at risk. |
 | B3 | Shift Handoff Wizard | 3 | 2 | Fill-In | 70 Core | Later | Saves about 6.8 min/day, but handoff happens after the abandonment point, so it doesn't move the primary metric. |
 | B4 | Mobile-First Coordinator Dashboard | 4 | 5 | Major Project | 20 Adjacent | Later | A new channel is too big for 2 engineers, and it only pays off once sync is reliable. |
-| B5 | Step Progress Indicator | 4 | 1 | Quick Win | 70 Core | Now | At Effort 1 it fits this cycle: it shows dispatchers where they are in the current flow and gets a cheap A/B read on abandonment. |
+| B5 | Step Progress Indicator | 4 | 1 | Quick Win | 70 Core | Next | Cheap abandonment lever, but moved out of Now so Eng 1's week 3 stays as buffer: two-way sync must be live by mid-week 3 to leave ~2 weeks of pilot data. |
 | B6 | Driver Alert Notifications | 5 | 2 | Quick Win | 70 Core | Now | Fixes BUG-2044 (no push, 8–15 min lag), the outbound half of the WhatsApp workaround: no more retyping changes or calling drivers. |
 | B7 | Contextual AI ETA Display | 3 | 2 | Fill-In | 10 Explore | Later | Only 11% adoption. ETAs become trustworthy only after B11 makes stop status real-time. |
 | B8 | Fleet Analytics Manager View | 2 | 4 | Time Sinker | 20 Adjacent | Cut | Serves managers, who are already satisfied (Reporting 4.5). Doesn't help the frontline Dispatcher at all. |
@@ -32,13 +32,12 @@ _Sequencing decision: Now targets the WhatsApp workaround (UXR-02, "the real sys
 
 ### Now
 
-_This cycle: 4-week pilot, 3 accounts. One major project (B11a, first shippable version) plus one quick win (B6), with B5 riding along at Effort 1._
+_This cycle: 4-week pilot, 3 accounts. One major project (B11a, first shippable version) plus one quick win (B6). Build lands by mid-week 3 so the pilot runs live for about 2 weeks before the readout._
 
 | ID | Feature | What ships | Done when | Timing |
 |---|---|---|---|---|
 | B6 | Driver Alert Notifications | A push alert to the driver app the moment a dispatcher reassigns a route, shipped with the BUG-2044 route-sync fix. Eng 1 + designer. | p90 from reassignment to driver alert < 60 s across the 3 pilot accounts, with zero silent reassignments in the pilot log. | Weeks 1–2 |
 | B11a | Live Stop-Status Sync v1 | Delivered / failed / in-progress stop status pushed from the driver app to the dispatch board in near real time (BUG-2072). Feature-flagged to the 3 pilot accounts. Eng 2. | p90 from stop completion to board update < 60 s (from 20–60 min), and pilot dispatchers stop asking for delivery confirmations in WhatsApp (CS lead checks weekly). | Weeks 1–4 |
-| B5 | Step Progress Indicator | A 4-step indicator (Assign → Comply → Dispatch → Track) on the current flow, A/B tested within the pilot. Eng 1 + designer. | Shipped to half of pilot users, with an abandonment comparison ready at the end of week 4. | Week 3 |
 
 _Pilot exit check (CS lead, end of week 4): abandonment after Route Assignment is trending toward 55%, the pilot WhatsApp groups are measurably quieter, and Reporting/Compliance CSAT stays ≥ 3.5._
 
@@ -50,6 +49,7 @@ _The next 1–2 cycles. Scoping has started._
 |---|---|---|
 | B1a | One-Click Compliance Checklist v1 | A compliance form pre-filled from the now-accurate dispatch record (vehicle, driver, route, hours), with the dispatcher confirming exceptions only, for the 3 pilot accounts. |
 | B11 | Live Stop-Status Sync (full rollout) | Roll out real-time stop status to all accounts and add offline queue and catch-up for dead zones. |
+| B5 | Step Progress Indicator | A 4-step indicator (Assign → Comply → Dispatch → Track) on the live-sync flow, shipped as an A/B test against abandonment. |
 
 ### Later
 
@@ -73,17 +73,112 @@ _The 10% explore bets plus the rest of the backlog, held as outcomes. Fill-Ins w
 
 ### Now lane mix (70 / 20 / 10)
 
-**Now: 100 / 0 / 0.** B6, B11a and B5 are all 70 Core. This is deliberate: the pilot repairs the core dispatch loop to beat the WhatsApp workaround before it extends anything, and no explore bet scored Value 4–5, so none earns a Now slot.
-**Whole active roadmap (Now + Next + Later, 10 rows): 80 / 10 / 10.** Eight Core (B6, B11a, B5, B1a, B11, B1, B3, B9), one Adjacent (B4), one Explore (B7). Core runs heavy on purpose while trust in the board is being rebuilt; Adjacent catches up when mobile (B4) is scoped.
+**Now: 100 / 0 / 0.** B6 and B11a are both 70 Core. This is deliberate: the pilot repairs the core dispatch loop to beat the WhatsApp workaround before it extends anything, and no explore bet scored Value 4–5, so none earns a Now slot.
+**Whole active roadmap (Now + Next + Later, 10 rows): 80 / 10 / 10.** Eight Core (B6, B11a, B1a, B11, B5, B1, B3, B9), one Adjacent (B4), one Explore (B7). Core runs heavy on purpose while trust in the board is being rebuilt; Adjacent catches up when mobile (B4) is scoped.
 
 ## PRD snippets
 
-_The key elements of your simplified PRD._
+**Two-Way Live Sync (B6 + B11a)** · Author: Me · Status: Draft · Target: High-Fidelity Prototype
 
-_____
+_Framework: M4 Simplified PRD (big picture → details → logistics), scoped by the MoSCoW below. Kill test: "If we remove this, can the Dispatcher still run a route change and a delivery confirmation entirely in RouteLogic?"_
+
+**MoSCoW (approved)**
+- **Must:** M1 reassign → push alert to driver ≤ 60 s (p90) · M2 alert opens the updated route · M3 "Received" = the driver app fetched the updated route version (not a push-delivery receipt) · M4 Delivered/Failed reaches the board ≤ 60 s (p90) · M5 staleness flag from the last-contact time ("Last synced X min ago" after 2 min of silence)
+- **Should:** S1 unacknowledged-alert escalation + one-click call · S2 change diff in the alert · S3 delivery timestamp + confirmer on each stop
+- **Could:** C1 distinct alert sound · C2 Failed-reason picker · C3 bulk reassign · C4 "changed in last 15 min" filter
+- **Won't (now):** W1 offline queue/catch-up · W2 rollout beyond 3 pilot accounts · W3 in-app chat · W4 proof-of-delivery photos · W5 predictive ETA, compliance pre-fill · W6 changes to manager reports/dashboards · W7 customer notifications
+
+### 1. The Big Picture
+
+**Vision:** The dispatch board becomes the only place a Fleet Dispatcher needs to look: a route change reaches the driver in under a minute, and the board shows what actually happened on the road, or says honestly when it doesn't know.
+
+**Press release:**
+> **RouteLogic Velocity gives dispatchers their board back.** Today a Fleet Dispatcher who reassigns a route waits 8–15 minutes for it to reach the driver, with no alert, while the driver keeps driving the wrong way. So dispatchers retype every change into a WhatsApp group their teams call "the real system", then phone drivers who haven't read it. With Two-Way Live Sync, a reassignment pushes an alert to the driver within 60 seconds. One tap opens the new route, and the board shows a "Received" check the moment the driver's app has it.
+>
+> The same loop runs in reverse. When a driver marks a stop Delivered or Failed, the board updates within 60 seconds instead of 20–60 minutes later, so a stop no longer shows "in progress" an hour after delivery. If a driver's phone goes quiet, the board says "Last synced 4 min ago" instead of guessing. Pilot dispatchers stop asking drivers to confirm deliveries in WhatsApp and stop reconciling the board against chat threads by hand.
+
+**Success metrics**
+- **Primary:** coordinator abandonment after Route Assignment drops from 69% to 55% (−14 pts, about 20% relative) across the 3 pilot accounts. Supporting signals: route change reaches the driver in < 1 min (from 8–15 min, BUG-2044) and stop status reaches the board in < 1 min (from 20–60 min, BUG-2072).
+- **Guardrail:** Manager CSAT on Reporting (4.5) and Compliance (3.9) stays ≥ 3.5 in the pilot accounts. No changes to manager reports (W6), and the delivery data feeding them becomes more complete, not less.
+
+### 2. The Details
+
+**User stories**
+
+1. **As a** Fleet Dispatcher, **I want** a reassigned route to alert the driver immediately **so that** they turn before driving the wrong way and I don't have to retype the change into WhatsApp.
+   - *AC:* Saving a reassignment sets the route to **Sent** with a timestamp. The driver's phone receives a push alert ≤ 60 s (p90). The Dispatcher enters the change once and nowhere else.
+2. **As a** driver on the road, **I want** the alert to open my updated route in one tap **so that** I'm not reading a chat thread while driving.
+   - *AC:* Tapping the alert opens the latest route version (stop list + order) with no extra navigation. Opening it flips the board card to **Received ✓ HH:MM**. Stops on an old route version can't be marked.
+3. **As a** Fleet Dispatcher, **I want** delivered and failed stops to appear on the board within a minute, and to be told when a driver's data is stale, **so that** I can answer customers and plan the next reassignment from the board instead of the chat ("I can't trust the board", UXR-09).
+   - *AC:* Delivered/Failed shows on the board ≤ 60 s (p90) with the time it happened. If the device has been silent > 2 min, the route shows **Last synced X min ago** and its open stops show **Unconfirmed**. They are never shown as current "In progress".
+
+**Screens to build (3)**
+
+| # | Screen | UI elements |
+|---|---|---|
+| 1 | **Entry point: Dispatch Board** | Route cards (route ID, driver name, stop list with status chips: Pending / Delivered / Failed / Unconfirmed). A sync chip per route (Synced / Sent / Received ✓ / Stale). "Last synced" time. **Reassign stops** button. Simulated clock. |
+| 2 | **Feature core: Reassign + Driver phone** | Reassign panel (stop checkboxes, target-driver picker, **Send to driver**). A driver phone beside the board showing the push alert banner ("Route R-22 updated: tap to open"), the updated stop list, and **Delivered** / **Failed** buttons per stop. Prototype controls: driver Online/Offline toggle and "Skip 3 min". |
+| 3 | **Success / confirmation** | Confirmation banner on the board: "Route change confirmed: reached Ben in 0:42 · no call needed". The route chip shows **Received ✓ 10:31**. Each updated stop shows "Delivered 10:34 · synced in 3 s". A running tally of changes confirmed without WhatsApp. |
+
+**Functional requirements (from Must Have)**
+
+| ID | Rule | Target |
+|---|---|---|
+| FR1 (M1) | Saving a reassignment sends a push alert to the target driver's device. | p90 ≤ 60 s from save to alert (from 8–15 min, no alert) |
+| FR2 (M2) | Tapping the alert opens route version *N* directly, with stop list and order identical to the board's version *N*. | 1 tap; 0 mismatched stops |
+| FR3 (M3) | The route shows **Received ✓** only when the driver app has fetched route version *N* from the server. Push-delivery receipts are ignored. | Board updates ≤ 10 s after the fetch |
+| FR4 (M4) | A Delivered/Failed tap on the driver app updates the stop on the board with the event time. | p90 ≤ 60 s (from 20–60 min) |
+| FR5 (M5) | Every device request updates the route's last-contact time. If now − last contact > 2 min, the route shows **Last synced X min ago** and open stops show **Unconfirmed**. | Flag appears ≤ 10 s after the 2-min mark; clears on next contact |
+| FR6 (M4/M5) | Every status on the board must come from a device event with a timestamp. No status is inferred. | 0 statuses without a source event |
+| FR7 (M2) | The driver app can't submit a stop status against a superseded route version; it forces a refresh first. | 0 updates applied to stale versions |
+| FR8 (scope) | The feature is behind a flag for the 3 pilot accounts only. | 0 non-pilot accounts exposed |
+
+**Smart behaviors**
+
+| Situation (If…) | Outcome (Then…) |
+|---|---|
+| Dispatcher saves a reassignment | Route version bumps to *N+1*, the chip shows **Sent HH:MM**, and the push alert is queued to the target driver |
+| Driver app fetches version *N+1* (alert tap or app open) | Chip flips to **Received ✓ HH:MM**; the confirmation banner shows elapsed time from Sent |
+| Route stays **Sent** and the device is still in contact | Stays **Sent**. That is the true state (driver hasn't opened it), and the Dispatcher decides whether to call |
+| Device silent for > 2 min | **Last synced X min ago** overrides the chip; open stops show **Unconfirmed since HH:MM** |
+| Device reconnects | Staleness clears; if a newer version is waiting, the app fetches it and the chip goes to **Received ✓** |
+| Driver marks Delivered/Failed on the current version | Stop updates on the board with event time and "synced in N s" |
+| Driver taps a stop on an outdated version | Driver app shows "Route updated: reload" and blocks the update until the fetch |
+| Dispatcher tries to reassign a stop already Delivered | Not selectable; Delivered stops can't be moved |
+
+**Technical constraints (what not to build in the prototype)**
+- No external APIs: no real push service, maps, or telematics. Push latency and device contact are simulated in the page.
+- No login or accounts: one Dispatcher view, three hard-coded drivers (Ana, Ben, Chris) with the routes R-14, R-22, R-31.
+- In-memory state only (a single `useState`-style state object, re-rendered on change). No database, backend, or local storage.
+- A single self-contained HTML file; no libraries, fonts or CDNs.
+
+### 3. The Logistics
+
+**Features out (Won't Have now):** offline queue and catch-up (W1, B11 full rollout in Next) · accounts beyond the 3 pilots (W2) · in-app chat (W3; it would rebuild WhatsApp inside RouteLogic) · proof-of-delivery photos (W4) · predictive ETA (B7) and compliance pre-fill (B1a) (W5) · any manager report or dashboard change (W6, protects the CSAT guardrail) · customer notifications (W7). The Should and Could items stay out of the prototype.
+
+**Edge cases**
+- **Driver offline when the route is reassigned:** the route stays **Sent**, and the staleness flag appears after 2 min. On reconnect the app fetches the new version and the chip goes to **Received ✓**.
+- **Push notifications disabled on the driver's phone:** no alert arrives, so the route stays **Sent**. That is truthful, and the Dispatcher calls. We never fake **Received**.
+- **Status events arrive out of order or twice:** the latest event time wins, and duplicates are ignored by event ID.
+- **Stop marked on a superseded route:** blocked by FR7; the driver must reload.
+- **Safety / hallucination guard:** the board never shows a status it can't attribute to a timestamped device event. It never infers Delivered from GPS, ETA or elapsed time, and never shows stale data as current. Unknown is shown as **Unconfirmed** or **Last synced X min ago**.
+
+**Decision log**
+
+| Date | Decision | Why (scope protection) |
+|---|---|---|
+| 2026-11-30 | **Received** = the driver app fetched the updated route, not a push-delivery receipt (M3) | Background push receipts on iOS/Android are unreliable and would create false *Sent* states, sending the Dispatcher back to phoning drivers. A fetch is certain and is the moment the driver actually has the route. Removes an open-ended cross-platform build. |
+| 2026-11-30 | Staleness comes from the last-contact time M4 already records (M5); B5 Step Progress Indicator moved from Now to Next | No new heartbeat service, and Eng 1's week 3 stays free so sync is live by mid-week 3. That leaves about 2 weeks of pilot data before the week-4 readout. |
+
+**Evals (pilot targets)**
+1. **Status accuracy:** in a weekly CS-lead audit of 200 random stops against the device event log, ≥ 99% of board statuses match, and 0 statuses lack a source event (FR6).
+2. **Time-on-task:** median time from reassignment to **Received ✓** < 2 min, down from 8–15 min plus a WhatsApp retype and a phone call. p90 alert ≤ 60 s and p90 stop-status sync ≤ 60 s.
+3. **Safety trigger:** the staleness flag fires in 100% of tests where a device is offline for more than 2 min, with 0 stale stops shown as "In progress". As a check that the workaround is going away, WhatsApp route-change messages per pilot account drop ≥ 50% against the CS lead's week-1 baseline.
 
 ## Wireframes / prototype
 
 _A visual or interactive model of your proposed solution._
 
-_[screenshot or link to your prototype]_
+**Prototype:** [`04-roadmap/prototype.html`](prototype.html), a single self-contained file. Open it in any browser.
+
+It demonstrates the Two-Way Live Sync core loop. A Dispatcher reassigns stops, the driver gets a push alert and opens the route, and the board flips to **Received ✓** with a confirmation (no WhatsApp, no call). A Delivered/Failed tap reaches the board in seconds, and an offline driver triggers the honest **Last synced X min ago / Unconfirmed** flag instead of a stale "In progress".

@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-Way Live Sync — RouteLogic Velocity prototype</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --border: #d6d3d1;
+    --text: #1c1917; --muted: #4b4743; --accent: #1d4ed8; --accent-fg: #ffffff;
+    --ok-bg: #dcfce7; --ok-fg: #14532d;
+    --warn-bg: #fef3c7; --warn-fg: #78350f;
+    --bad-bg: #fee2e2; --bad-fg: #7f1d1d;
+    --info-bg: #dbeafe; --info-fg: #1e3a8a;
+    --tag-bg: #e7e5e4; --tag-fg: #1c1917;
+  }
+  [data-theme="dark"] {
+    --bg: #0f1115; --surface: #181b21; --border: #353a44;
+    --text: #ececea; --muted: #b5b2ad; --accent: #93b4ff; --accent-fg: #0f1115;
+    --ok-bg: #14532d; --ok-fg: #dcfce7;
+    --warn-bg: #78350f; --warn-fg: #fef3c7;
+    --bad-bg: #7f1d1d; --bad-fg: #fee2e2;
+    --info-bg: #1e3a8a; --info-fg: #dbeafe;
+    --tag-bg: #2a2f38; --tag-fg: #ececea;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 18px 24px 10px; }
+  h1 { font-size: 20px; margin: 0; }
+  .sub { color: var(--muted); margin: 2px 0 0; font-size: 13px; }
+  .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .clock { font-variant-numeric: tabular-nums; font-weight: 700; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 6px 12px; }
+  button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+  button:disabled { cursor: not-allowed; background: var(--tag-bg); color: var(--muted); border-color: var(--border); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; padding: 0 24px 24px; }
+  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .panel h2 { font-size: 16px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .banner { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: var(--ok-bg); color: var(--ok-fg); font-weight: 600; }
+  .banner small { display: block; font-weight: 400; }
+  .notice { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); font-size: 13px; }
+  .routes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .route { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: var(--bg); }
+  .route.stale { border-color: var(--bad-fg); }
+  .route-head { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; margin-bottom: 6px; }
+  .route-head b { font-size: 15px; }
+  .chip { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--tag-bg); color: var(--tag-fg); white-space: nowrap; }
+  .ok { background: var(--ok-bg); color: var(--ok-fg); }
+  .warn { background: var(--warn-bg); color: var(--warn-fg); }
+  .bad { background: var(--bad-bg); color: var(--bad-fg); }
+  .info { background: var(--info-bg); color: var(--info-fg); }
+  ul.stops { list-style: none; margin: 8px 0 0; padding: 0; }
+  ul.stops li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-top: 1px solid var(--border); font-size: 14px; align-items: center; }
+  .meta { color: var(--muted); font-size: 12px; }
+  .phone { border: 2px solid var(--border); border-radius: 26px; padding: 14px 12px; background: var(--bg); min-height: 440px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .push { display: block; width: 100%; text-align: left; margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: var(--info-bg); color: var(--info-fg); border: 1px solid var(--info-fg); font-weight: 600; }
+  .stop-actions { display: flex; gap: 6px; }
+  .stop-actions button { padding: 3px 8px; font-size: 13px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+  .switch { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+  .tally { font-size: 13px; color: var(--muted); }
+  dialog { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); padding: 18px; width: min(420px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog h3 { margin: 0 0 8px; }
+  fieldset { border: 1px solid var(--border); border-radius: 8px; margin: 8px 0; padding: 8px 10px; }
+  legend { font-size: 13px; color: var(--muted); padding: 0 4px; }
+  select { font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+  .help { font-size: 13px; color: var(--muted); padding: 0 24px 24px; max-width: 1000px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Two-Way Live Sync · Dispatch Board</h1>
+    <p class="sub">RouteLogic Velocity prototype (B6 + B11a). Simulated push and device contact; no backend.</p>
+  </div>
+  <div class="tools">
+    <span class="clock" id="clock" aria-live="off">10:30:00</span>
+    <button type="button" id="skip">Skip 3 min</button>
+    <button type="button" id="reset">Reset</button>
+    <button type="button" id="theme" aria-pressed="false">🌙 Dark mode</button>
+  </div>
+</header>
+
+<div class="layout">
+  <section class="panel" aria-labelledby="board-h">
+    <h2 id="board-h"><span>Screen 1 · Dispatch Board</span> <button type="button" class="primary" data-k="open-reassign">Reassign stops</button></h2>
+    <div id="banner" aria-live="polite"></div>
+    <div class="routes" id="routes"></div>
+    <p class="tally" id="tally"></p>
+  </section>
+  <section class="panel" aria-labelledby="phone-h">
+    <h2 id="phone-h"><span>Screen 2 · Driver phone</span></h2>
+    <div id="phone"></div>
+  </section>
+</div>
+
+<p class="help"><b>Try the core flow:</b> (1) Click <i>Reassign stops</i> and move a stop from R-14 to Ben. Both routes show <i>Sent</i>. (2) On Ben's phone, tap the push alert. The board flips to <i>Received ✓</i> and the confirmation banner (Screen 3) appears. (3) Mark a stop Delivered. It reaches the board in about 3 s. (4) Switch a driver Offline and click <i>Skip 3 min</i>. The board shows <i>Last synced X min ago</i> and <i>Unconfirmed</i> rather than a stale "In progress".</p>
+
+<dialog id="dlg" aria-labelledby="dlg-h">
+  <form method="dialog" id="dlg-form">
+    <h3 id="dlg-h">Reassign stops</h3>
+    <div class="row"><label for="src">From route</label> <select id="src"></select></div>
+    <fieldset><legend>Stops to move (Delivered stops can't be moved)</legend><div id="src-stops"></div></fieldset>
+    <div class="row"><label for="dst">To driver</label> <select id="dst"></select></div>
+    <p class="meta" id="dlg-err" role="alert"></p>
+    <div class="row"><button type="button" class="primary" id="send">Send to driver</button> <button type="button" id="cancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<script>
+const BASE = 10 * 3600 + 30 * 60;           // 10:30:00
+const PUSH_DELAY = 4, STATUS_DELAY = 3, STALE_AFTER = 120;
+
+function initialState() {
+  const stop = (id, name, status = "pending", at = null) => ({ id, name, status, at, syncedIn: null });
+  return {
+    clock: 0, tally: 0, banner: null,
+    phoneDriver: "Ben",
+    drivers: { Ana: { online: true, last: 0 }, Ben: { online: true, last: 0 }, Chris: { online: true, last: 0 } },
+    routes: [
+      { id: "R-14", driver: "Ana", version: 1, sync: "synced", sentAt: null, receivedAt: null,
+        stops: [stop("s1", "Harbor Foods", "delivered", -900), stop("s2", "Elm St Pharmacy"), stop("s3", "Northgate Depot"), stop("s4", "Bayview Clinic")] },
+      { id: "R-22", driver: "Ben", version: 1, sync: "synced", sentAt: null, receivedAt: null,
+        stops: [stop("s5", "Kline Hardware", "delivered", -600), stop("s6", "Pier 9 Market"), stop("s7", "Oak Ave School")] },
+      { id: "R-31", driver: "Chris", version: 1, sync: "synced", sentAt: null, receivedAt: null,
+        stops: [stop("s8", "Riverside Bakery"), stop("s9", "Summit Labs"), stop("s10", "West End Café")] }
+    ],
+    phoneView: {},      // driver -> { routeId, version, stopIds }
+    pushes: [],         // { driver, routeId, version, due, shown }
+    events: [],         // { due, apply }
+    phoneMsg: {}
+  };
+}
+let S = initialState();
+const snap = r => ({ routeId: r.id, version: r.version, stopIds: r.stops.map(s => s.id) });
+S.routes.forEach(r => S.phoneView[r.driver] = snap(r));
+
+const routeOf = d => S.routes.find(r => r.driver === d);
+const p2 = n => String(n).padStart(2, "0");
+const hm = t => { const x = BASE + t; return `${Math.floor(x / 3600)}:${p2(Math.floor(x / 60) % 60)}`; };
+const hms = t => { const x = BASE + t; return `${hm(t)}:${p2(x % 60)}`; };
+const dur = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const isStale = d => S.clock - S.drivers[d].last > STALE_AFTER;
+
+/* ---------- simulation tick ---------- */
+function advance(sec) {
+  for (let i = 0; i < sec; i++) {
+    S.clock++;
+    for (const [name, d] of Object.entries(S.drivers)) if (d.online) d.last = S.clock;   // device contact
+    S.pushes.forEach(p => { if (!p.shown && S.clock >= p.due && S.drivers[p.driver].online) p.shown = true; });
+    const due = S.events.filter(e => S.clock >= e.due);
+    S.events = S.events.filter(e => S.clock < e.due);
+    due.forEach(e => e.apply());
+  }
+  render();
+}
+
+/* ---------- actions ---------- */
+function reassign(srcId, stopIds, dstDriver) {
+  const src = S.routes.find(r => r.id === srcId), dst = routeOf(dstDriver);
+  const moving = src.stops.filter(s => stopIds.includes(s.id) && s.status !== "delivered");
+  src.stops = src.stops.filter(s => !moving.includes(s));
+  dst.stops.push(...moving);
+  [src, dst].forEach(r => {
+    r.version++; r.sync = "sent"; r.sentAt = S.clock; r.receivedAt = null;
+    S.pushes = S.pushes.filter(p => p.routeId !== r.id);
+    S.pushes.push({ driver: r.driver, routeId: r.id, version: r.version, due: S.clock + PUSH_DELAY, shown: false,
+      text: r === dst ? `+${moving.length} stop${moving.length > 1 ? "s" : ""}` : `−${moving.length} stop${moving.length > 1 ? "s" : ""}` });
+  });
+  S.banner = null;
+  S.phoneDriver = dstDriver;
+  render();
+}
+
+function fetchRoute(driver) {
+  if (!S.drivers[driver].online) return;
+  const r = routeOf(driver);
+  S.phoneView[driver] = snap(r);
+  S.pushes = S.pushes.filter(p => p.driver !== driver);
+  S.phoneMsg[driver] = null;
+  if (r.sync === "sent") {                     // M3: Received = route fetched
+    r.sync = "received"; r.receivedAt = S.clock; S.tally++;
+    S.banner = { route: r.id, driver, secs: S.clock - r.sentAt, at: S.clock };
+  }
+  render();
+}
+
+function markStop(driver, stopId, status) {
+  const r = routeOf(driver), view = S.phoneView[driver];
+  if (!S.drivers[driver].online) return;
+  if (view.version !== r.version) {            // FR7: block updates on superseded route
+    S.phoneMsg[driver] = "Route updated: reload before marking stops.";
+    return render();
+  }
+  const at = S.clock;
+  S.phoneMsg[driver] = `Sent: ${status === "delivered" ? "Delivered" : "Failed"}. Syncing to dispatch…`;
+  const stop = r.stops.find(s => s.id === stopId);
+  stop.localPending = status;
+  S.events.push({ due: at + STATUS_DELAY, apply: () => {
+    stop.status = status; stop.at = at; stop.syncedIn = S.clock - at; delete stop.localPending;
+    S.phoneMsg[driver] = null;
+  }});
+  render();
+}
+
+/* ---------- rendering ---------- */
+function syncChip(r) {
+  if (isStale(r.driver)) return `<span class="chip bad">Stale · Last synced ${Math.floor((S.clock - S.drivers[r.driver].last) / 60)} min ago</span>`;
+  if (r.sync === "sent") return `<span class="chip warn">Sent ${hm(r.sentAt)} · not opened yet</span>`;
+  if (r.sync === "received") return `<span class="chip ok">Received ✓ ${hm(r.receivedAt)}</span>`;
+  return `<span class="chip">Synced</span>`;
+}
+function stopChip(s, stale, lastSeen) {
+  if (s.status === "delivered") return `<span class="chip ok">Delivered ${hm(s.at)}</span>`;
+  if (s.status === "failed") return `<span class="chip bad">Failed ${hm(s.at)}</span>`;
+  if (stale) return `<span class="chip warn">Unconfirmed since ${hm(lastSeen)}</span>`;
+  return `<span class="chip">Pending</span>`;
+}
+
+function boardHTML() {
+  return S.routes.map(r => {
+    const stale = isStale(r.driver), last = S.drivers[r.driver].last;
+    return `<article class="route${stale ? " stale" : ""}" aria-label="Route ${r.id}">
+      <div class="route-head"><b>${r.id}</b><span class="meta">${esc(r.driver)} · v${r.version}</span></div>
+      ${syncChip(r)}
+      <ul class="stops">${r.stops.map(s => `<li><span>${esc(s.name)}${s.syncedIn != null ? `<br><span class="meta">synced in ${s.syncedIn} s</span>` : ""}</span>${stopChip(s, stale, last)}</li>`).join("")}</ul>
+    </article>`;
+  }).join("");
+}
+
+function bannerHTML() {
+  if (!S.banner) return "";
+  const b = S.banner;
+  return `<div class="banner">Screen 3 · Route change confirmed: ${b.route} reached ${esc(b.driver)} in ${dur(b.secs)}. No call needed.
+    <small>Received ✓ ${hm(b.at)}. Before: 8–15 min with no alert, then a WhatsApp retype and a phone call.</small></div>`;
+}
+
+function phoneHTML() {
+  const d = S.phoneDriver, drv = S.drivers[d], r = routeOf(d), view = S.phoneView[d];
+  const outdated = view.version !== r.version;
+  const push = S.pushes.find(p => p.driver === d && p.shown);
+  const stops = view.stopIds.map(id => S.routes.flatMap(x => x.stops).find(s => s.id === id)).filter(Boolean);
+  const tabs = Object.keys(S.drivers).map(n =>
+    `<button type="button" data-k="tab-${n}" aria-pressed="${n === d}">${n}</button>`).join("");
+  return `<div class="tabs" role="group" aria-label="Choose driver phone">${tabs}</div>
+  <div class="phone">
+    <div class="row"><span class="label">${esc(d)}'s phone</span>
+      <label class="switch"><input type="checkbox" data-k="online" ${drv.online ? "checked" : ""}> ${drv.online ? "Online" : "Offline"}</label></div>
+    ${!drv.online ? `<div class="notice">No connection. Status updates can't send (offline queue is out of scope, W1). Dispatch will see "Last synced" after 2 min.</div>` : ""}
+    ${push ? `<button type="button" class="push" data-k="push">🔔 Route ${push.routeId} updated (${push.text}). Tap to open</button>` : ""}
+    ${outdated && !push && drv.online ? `<div class="notice">A newer route version exists. <button type="button" data-k="reload">Reload</button></div>` : ""}
+    ${S.phoneMsg[d] ? `<div class="notice" role="status">${esc(S.phoneMsg[d])}</div>` : ""}
+    <div class="row"><b>${view.routeId}</b><span class="meta">version ${view.version}${outdated ? " (outdated)" : ""}</span></div>
+    <ul class="stops">${stops.map(s => `<li><span>${esc(s.name)}</span>${
+      s.status !== "pending" ? stopChip(s) :
+      s.localPending ? `<span class="chip info">Syncing…</span>` :
+      `<span class="stop-actions"><button type="button" data-k="del-${s.id}" ${drv.online ? "" : "disabled"}>Delivered</button><button type="button" data-k="fail-${s.id}" ${drv.online ? "" : "disabled"}>Failed</button></span>`
+    }</li>`).join("")}</ul>
+  </div>`;
+}
+
+const cache = {};
+function put(id, html) {
+  if (cache[id] === html) return;
+  cache[id] = html;
+  const el = document.getElementById(id), k = document.activeElement && document.activeElement.dataset.k;
+  el.innerHTML = html;
+  if (k && el.querySelector(`[data-k="${k}"]`)) el.querySelector(`[data-k="${k}"]`).focus();
+}
+function render() {
+  document.getElementById("clock").textContent = hms(S.clock);
+  put("routes", boardHTML());
+  put("banner", bannerHTML());
+  put("phone", phoneHTML());
+  put("tally", `Route changes confirmed in-app without WhatsApp: <b>${S.tally}</b>`);
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", e => {
+  const k = e.target.closest("[data-k]")?.dataset.k;
+  if (!k) return;
+  if (k === "open-reassign") return openDialog();
+  if (k.startsWith("tab-")) { S.phoneDriver = k.slice(4); return render(); }
+  if (k === "push" || k === "reload") return fetchRoute(S.phoneDriver);
+  if (k.startsWith("del-")) return markStop(S.phoneDriver, k.slice(4), "delivered");
+  if (k.startsWith("fail-")) return markStop(S.phoneDriver, k.slice(5), "failed");
+});
+document.addEventListener("change", e => {
+  if (e.target.dataset.k === "online") {
+    const d = S.drivers[S.phoneDriver];
+    d.online = e.target.checked;
+    if (d.online) { d.last = S.clock; S.pushes.forEach(p => { if (p.driver === S.phoneDriver && S.clock >= p.due) p.shown = true; }); }
+    render();
+  }
+});
+document.getElementById("skip").onclick = () => advance(180);
+document.getElementById("reset").onclick = () => { S = initialState(); S.routes.forEach(r => S.phoneView[r.driver] = snap(r)); Object.keys(cache).forEach(k => delete cache[k]); render(); };
+
+/* ---------- reassign dialog ---------- */
+const dlg = document.getElementById("dlg"), src = document.getElementById("src"), dst = document.getElementById("dst");
+function fillDialog() {
+  const r = S.routes.find(x => x.id === src.value);
+  document.getElementById("src-stops").innerHTML = r.stops.map(s =>
+    `<label class="row"><input type="checkbox" value="${s.id}" ${s.status === "delivered" ? "disabled" : ""}> ${esc(s.name)}${s.status === "delivered" ? ' <span class="meta">(Delivered)</span>' : ""}</label>`).join("");
+  dst.innerHTML = S.routes.filter(x => x.id !== r.id).map(x => `<option value="${x.driver}">${x.driver} (${x.id})</option>`).join("");
+  document.getElementById("dlg-err").textContent = "";
+}
+function openDialog() {
+  src.innerHTML = S.routes.map(r => `<option value="${r.id}">${r.id} · ${r.driver}</option>`).join("");
+  src.value = "R-14"; fillDialog(); dlg.showModal();
+}
+src.onchange = fillDialog;
+document.getElementById("cancel").onclick = () => dlg.close();
+document.getElementById("send").onclick = () => {
+  const ids = [...document.querySelectorAll("#src-stops input:checked")].map(i => i.value);
+  if (!ids.length) { document.getElementById("dlg-err").textContent = "Pick at least one stop."; return; }
+  reassign(src.value, ids, dst.value);
+  dlg.close();
+};
+
+/* ---------- theme ---------- */
+const root = document.documentElement, tbtn = document.getElementById("theme");
+function setTheme(t) { root.dataset.theme = t; tbtn.setAttribute("aria-pressed", String(t === "dark")); tbtn.textContent = t === "dark" ? "☀️ Light mode" : "🌙 Dark mode"; }
+setTheme(matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+tbtn.onclick = () => setTheme(root.dataset.theme === "dark" ? "light" : "dark");
+
+render();
+setInterval(() => advance(1), 1000);
+</script>
+</body>
+</html>
