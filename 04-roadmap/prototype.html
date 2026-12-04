@@ -102,7 +102,7 @@
   </section>
 </div>
 
-<p class="help"><b>Try the core flow:</b> (1) Click <i>Reassign stops</i> and move a stop from R-14 to Ben. Both routes show <i>Sent</i>. (2) On Ben's phone, tap the push alert. R-22 flips to <i>Received ✓</i>, and the banner says it's still waiting on Ana. (3) On Ana's phone, the alert names the stop that was moved away. Tap it, and the confirmation banner (Screen 3) appears. (4) Mark a stop Delivered. It reaches the board in about 3 s. (5) Switch a driver Offline and click <i>Skip 3 min</i>. The board shows <i>Last synced X min ago</i> and <i>Unconfirmed</i> rather than a stale "In progress". (6) While offline, mark a stop Delivered. It's saved on the phone. Switch back Online and it reaches the board with its original time, labelled as sent late. (7) Go offline, mark a stop, then <i>Close app</i>, go Online and <i>Open app</i>. The saved tap survived and sends on open.</p>
+<p class="help"><b>Try the core flow:</b> (1) Click <i>Reassign stops</i> and move a stop from R-14 to Ben. Both routes show <i>Sent</i>. (2) On Ben's phone, tap the push alert. R-22 flips to <i>Received ✓</i>, and the banner says it's still waiting on Ana. (3) On Ana's phone, the alert names the stop that was moved away. Tap it, and the confirmation banner (Screen 3) appears. (4) Mark a stop Delivered. It reaches the board in about 3 s. (5) Switch a driver Offline and click <i>Skip 3 min</i>. The board shows <i>Last synced X min ago</i> and <i>Unconfirmed</i> rather than a stale "In progress". (6) While offline, mark a stop Delivered. It's saved on the phone. Switch back Online and it reaches the board with its original time, labelled as sent late. (7) Go offline, mark a stop, then <i>Close app</i>, go Online and <i>Open app</i>. The saved tap survived and sends on open. (8) Reassign twice before anyone opens their alert: each driver keeps one alert showing the net change, and the banner tracks each change.</p>
 
 <dialog id="dlg" aria-labelledby="dlg-h">
   <form method="dialog" id="dlg-form">
@@ -122,7 +122,7 @@ const PUSH_DELAY = 4, STATUS_DELAY = 3, STALE_AFTER = 120;
 function initialState() {
   const stop = (id, name, status = "pending", at = null) => ({ id, name, status, at, syncedIn: null });
   return {
-    clock: 0, tally: 0, change: null,
+    clock: 0, tally: 0, changes: [], changeSeq: 0,
     phoneDriver: "Ben",
     drivers: { Ana: { online: true, appOpen: true, last: 0 }, Ben: { online: true, appOpen: true, last: 0 }, Chris: { online: true, appOpen: true, last: 0 } },
     routes: [
@@ -171,19 +171,55 @@ function reassign(srcId, stopIds, dstDriver) {
   const moving = src.stops.filter(s => stopIds.includes(s.id) && s.status !== "delivered");
   src.stops = src.stops.filter(s => !moving.includes(s));
   dst.stops.push(...moving);
-  [src, dst].forEach(r => {
-    r.version++; r.sync = "sent"; r.sentAt = S.clock; r.receivedAt = null;
-    S.pushes = S.pushes.filter(p => p.routeId !== r.id);
-    S.pushes.push({ driver: r.driver, routeId: r.id, version: r.version, due: S.clock + PUSH_DELAY, shown: false,
-      text: r === dst ? `+${moving.length} stop${moving.length > 1 ? "s" : ""}`
-                      : `${moving.map(m => m.name).join(", ")} moved to ${dstDriver}. Don't go there` });   // FR2: name removed stops
-  });
-  const names = moving.map(m => m.name).join(", ");
-  S.change = { sentAt: S.clock, confirmedAt: null, routes: [
-    { id: dst.id, driver: dst.driver, note: `+${moving.length} stop${moving.length > 1 ? "s" : ""}` },
-    { id: src.id, driver: src.driver, note: `−${moving.length} stop${moving.length > 1 ? "s" : ""}`, removed: names } ] };
+  [src, dst].forEach(r => { r.version++; r.sync = "sent"; r.sentAt = S.clock; r.receivedAt = null; });
+  const n = moving.length, pl = n > 1 ? "s" : "";
+  S.changes.push({ id: ++S.changeSeq, sentAt: S.clock, confirmedAt: null, routes: [
+    { id: dst.id, driver: dst.driver, version: dst.version, note: `+${n} stop${pl}` },
+    { id: src.id, driver: src.driver, version: src.version, note: `−${n} stop${pl}`, removed: moving.map(m => m.name).join(", ") } ] });
+  refreshAlerts([dst, src]);
+  checkChanges();
   S.phoneDriver = dstDriver;
   render();
+}
+
+// FR10: one alert per route, showing the net change since the driver last opened it.
+// Every route with an unopened change is recomputed, so older alerts never go stale.
+function alertText(r) {
+  const view = S.phoneView[r.driver], cur = r.stops.map(s => s.id);
+  const added = cur.filter(id => !view.stopIds.includes(id));
+  const removed = view.stopIds.filter(id => !cur.includes(id));
+  if (!added.length && !removed.length) return null;
+  const parts = [];
+  if (added.length) parts.push(`+${added.length} stop${added.length > 1 ? "s" : ""}`);
+  const byOwner = {};
+  removed.forEach(id => {
+    const owner = S.routes.find(x => x.stops.some(s => s.id === id));
+    (byOwner[owner.driver] = byOwner[owner.driver] || []).push(owner.stops.find(s => s.id === id).name);
+  });
+  const moves = Object.entries(byOwner).map(([d, names]) => `${names.join(", ")} moved to ${d}`);
+  if (moves.length) parts.push(moves.join("; ") + ". Don't go there");
+  return parts.join(" · ");
+}
+function refreshAlerts(changed) {
+  S.routes.filter(r => S.phoneView[r.driver].version < r.version).forEach(r => {
+    const text = alertText(r), existing = S.pushes.find(p => p.routeId === r.id);
+    if (!text) {                                 // changes cancelled out: nothing new for this driver
+      S.pushes = S.pushes.filter(p => p.routeId !== r.id);
+      S.phoneView[r.driver].version = r.version; r.sync = "synced"; r.sentAt = null;
+      return;
+    }
+    if (changed.includes(r) || !existing) {      // new or replaced alert
+      S.pushes = S.pushes.filter(p => p.routeId !== r.id);
+      S.pushes.push({ driver: r.driver, routeId: r.id, version: r.version, due: S.clock + PUSH_DELAY, shown: false, text });
+    } else existing.text = text;                 // keep timing, refresh wording
+  });
+}
+
+// FR3: a change is confirmed once every driver in it has opened a version that includes it
+function checkChanges() {
+  S.changes.forEach(c => {
+    if (!c.confirmedAt && c.routes.every(x => S.phoneView[x.driver].version >= x.version)) { c.confirmedAt = S.clock; S.tally++; }
+  });
 }
 
 function fetchRoute(driver) {
@@ -192,13 +228,8 @@ function fetchRoute(driver) {
   S.phoneView[driver] = snap(r);
   S.pushes = S.pushes.filter(p => p.driver !== driver);
   S.phoneMsg[driver] = null;
-  if (r.sync === "sent") {                     // M3: Received = route fetched
-    r.sync = "received"; r.receivedAt = S.clock;
-    const c = S.change;                        // FR3: confirmed only when every affected route is Received
-    if (c && !c.confirmedAt && c.routes.every(x => S.routes.find(y => y.id === x.id).sync === "received")) {
-      c.confirmedAt = S.clock; S.tally++;
-    }
-  }
+  if (r.sync === "sent") { r.sync = "received"; r.receivedAt = S.clock; }   // M3: Received = route fetched
+  checkChanges();
   render();
 }
 
@@ -265,15 +296,20 @@ function boardHTML() {
 }
 
 function bannerHTML() {
-  const c = S.change;
-  if (!c) return "";
-  const st = c.routes.map(x => ({ ...x, got: S.routes.find(y => y.id === x.id).sync === "received" }));
-  const who = x => `${esc(x.driver)} (${x.note})`;
-  if (c.confirmedAt) return `<div class="banner">Screen 3 · Route change confirmed: ${st.map(who).join(" and ")} both have it · ${dur(c.confirmedAt - c.sentAt)}. No call needed.
-    <small>Confirmed ${hm(c.confirmedAt)}. Before: 8–15 min with no alert, then a WhatsApp retype and a phone call.</small></div>`;
-  const have = st.filter(x => x.got), missing = st.filter(x => !x.got);
-  return `<div class="banner pending">${have.length ? have.map(x => esc(x.driver)).join(", ") + " has it. " : "Sent to both drivers. "}Waiting on ${missing.map(x => esc(x.driver) + (x.removed ? `: ${esc(x.removed)} removed` : "")).join("; ")}.
-    <small>Not confirmed until both drivers open the change. Sent ${hm(c.sentAt)}.</small></div>`;
+  const has = x => S.phoneView[x.driver].version >= x.version;
+  const pending = S.changes.filter(c => !c.confirmedAt);
+  const done = S.changes.filter(c => c.confirmedAt).pop();
+  const lines = pending.map(c => {
+    const have = c.routes.filter(has), missing = c.routes.filter(x => !has(x));
+    return `<div class="banner pending">Change ${c.id}: ${have.length ? have.map(x => esc(x.driver)).join(", ") + " has it. " : "Sent to both drivers. "}Waiting on ${missing.map(x => esc(x.driver) + (x.removed ? `: ${esc(x.removed)} removed` : "")).join("; ")}.
+    <small>Not confirmed until both drivers open a version that includes it. Sent ${hm(c.sentAt)}.</small></div>`;
+  });
+  if (done) {
+    const who = x => `${esc(x.driver)} (${x.note})`;
+    lines.push(`<div class="banner">Screen 3 · Change ${done.id} confirmed: ${done.routes.map(who).join(" and ")} both have it · ${dur(done.confirmedAt - done.sentAt)}. No call needed.
+    <small>Confirmed ${hm(done.confirmedAt)}. Before: 8–15 min with no alert, then a WhatsApp retype and a phone call.</small></div>`);
+  }
+  return lines.join("");
 }
 
 function closedPhoneHTML(d) {
