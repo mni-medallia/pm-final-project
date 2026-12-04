@@ -76,7 +76,7 @@
   <p><strong>Primary metric:</strong> coordinator abandonment after Route Assignment 69% → 55% (−14 pts).</p>
   <p><strong>Supporting signal:</strong> route change reaches driver in &lt; 1 min (today 8–15 min, BUG-2044).</p>
   <p><strong>Guardrail:</strong> Manager CSAT on Reporting (4.5) and Compliance (3.9) stays ≥ 3.5.</p>
-  <p><strong>Capacity:</strong> 2 eng + 1 designer + 1 CS lead · 4-week pilot · 3 accounts.</p>
+  <p><strong>Capacity:</strong> 2 eng + 1 designer + 1 CS lead · 4-week build, then an 8-week pilot · 3 accounts.</p>
 </div>
 
 <p class="mix" id="mix"></p>
@@ -112,7 +112,7 @@ const ITEMS = [
     metric:"Status lag < 1 min for all accounts; WhatsApp groups go quiet beyond the pilot.",
     scope:"Roll out real-time stop status to all accounts and add offline queue and catch-up for dead zones." },
   { id:"B5", feature:"Step Progress Indicator", value:4, effort:1, quadrant:"Quick Win", bucket:70, lane:"Next",
-    rationale:"Cheap abandonment lever, moved out of Now so Eng 1's week 3 stays as buffer: two-way sync must be live by mid-week 3 to leave ~2 weeks of pilot data.",
+    rationale:"Cheap abandonment lever, held in Next so the pilot tests one change: shipped alongside sync, an abandonment drop couldn't be credited to either. Run it as its own A/B test after the pilot readout.",
     metric:"Primary: abandonment after Route Assignment, measured with an A/B test.",
     scope:"A 4-step indicator (Assign → Comply → Dispatch → Track) on the live-sync flow, shipped as an A/B test against abandonment." },
   { id:"B7", feature:"Contextual AI ETA Display", value:3, effort:2, quadrant:"Fill-In", bucket:10, lane:"Later",

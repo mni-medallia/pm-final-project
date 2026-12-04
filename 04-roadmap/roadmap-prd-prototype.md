@@ -6,7 +6,7 @@
 
 ## Roadmap
 
-_Velocity · RouteLogic. Persona: Fleet Dispatcher. Primary metric: coordinator abandonment after Route Assignment drops from 69% to 55%. Supporting signal: route change reaches the driver in under 1 min (now 8–15 min, BUG-2044). Guardrail: Manager CSAT on Reporting (4.5) and Compliance (3.9) stays at or above 3.5. Capacity: 2 eng + 1 designer + 1 CS lead, 4-week pilot, 3 accounts._
+_Velocity · RouteLogic. Persona: Fleet Dispatcher. Primary metric: coordinator abandonment after Route Assignment drops from 69% to 55%. Supporting signal: route change reaches the driver in under 1 min (now 8–15 min, BUG-2044). Guardrail: Manager CSAT on Reporting (4.5) and Compliance (3.9) stays at or above 3.5. Capacity: 2 eng + 1 designer + 1 CS lead. 4-week build cycle, then an 8-week pilot in 3 accounts._
 
 _Framework: M4 Effort vs Value matrix → Now/Next/Later with a 70/20/10 balance, cross-checked against M2 "status quo as competitor". Value = expected lift on the primary metric; Effort = eng cost for this team. High value = 4–5, low effort = 1–2._
 
@@ -21,7 +21,7 @@ _Sequencing decision: Now targets the WhatsApp workaround (UXR-02, "the real sys
 | B2 | Smart Daily Report Auto-Fill | 3 | 4 | Time Sinker | 10 Explore | Cut | Daily reporting is not the abandonment step, and AI-generated reports put the 4.5 Reporting CSAT guardrail at risk. |
 | B3 | Shift Handoff Wizard | 3 | 2 | Fill-In | 70 Core | Later | Saves about 6.8 min/day, but handoff happens after the abandonment point, so it doesn't move the primary metric. |
 | B4 | Mobile-First Coordinator Dashboard | 4 | 5 | Major Project | 20 Adjacent | Later | A new channel is too big for 2 engineers, and it only pays off once sync is reliable. |
-| B5 | Step Progress Indicator | 4 | 1 | Quick Win | 70 Core | Next | Cheap abandonment lever, but moved out of Now so Eng 1's week 3 stays as buffer: two-way sync must be live by mid-week 3 to leave ~2 weeks of pilot data. |
+| B5 | Step Progress Indicator | 4 | 1 | Quick Win | 70 Core | Next | Cheap abandonment lever, held in Next so the pilot tests one change: shipped alongside sync, an abandonment drop couldn't be credited to either (M5: the variant changes one thing). Run it as its own A/B test after the pilot readout. |
 | B6 | Driver Alert Notifications | 5 | 2 | Quick Win | 70 Core | Now | Fixes BUG-2044 (no push, 8–15 min lag), the outbound half of the WhatsApp workaround: no more retyping changes or calling drivers. |
 | B7 | Contextual AI ETA Display | 3 | 2 | Fill-In | 10 Explore | Later | Only 11% adoption. ETAs become trustworthy only after B11 makes stop status real-time. |
 | B8 | Fleet Analytics Manager View | 2 | 4 | Time Sinker | 20 Adjacent | Cut | Serves managers, who are already satisfied (Reporting 4.5). Doesn't help the frontline Dispatcher at all. |
@@ -32,14 +32,14 @@ _Sequencing decision: Now targets the WhatsApp workaround (UXR-02, "the real sys
 
 ### Now
 
-_This cycle: 4-week pilot, 3 accounts. One major project (B11a, first shippable version) plus one quick win (B6). Build lands by mid-week 3 so the pilot runs live for about 2 weeks before the readout._
+_This cycle: a 4-week build for the 3 pilot accounts. One major project (B11a, first shippable version) plus one quick win (B6). Build lands by mid-week 3; the 8-week pilot clock starts once B6 and B11a are both live: about 4 weeks for dispatchers to move off WhatsApp, then about 4 weeks of steady usage (the M3 decision window)._
 
 | ID | Feature | What ships | Done when | Timing |
 |---|---|---|---|---|
 | B6 | Driver Alert Notifications | A push alert to the driver app the moment a dispatcher reassigns a route, shipped with the BUG-2044 route-sync fix. Eng 1 + designer. | p90 from reassignment to driver alert < 60 s across the 3 pilot accounts, with zero silent reassignments in the pilot log. | Weeks 1–2 |
 | B11a | Live Stop-Status Sync v1 | Delivered / failed / in-progress stop status pushed from the driver app to the dispatch board in near real time (BUG-2072). Feature-flagged to the 3 pilot accounts. Eng 2. | p90 from stop completion to board update < 60 s (from 20–60 min), and pilot dispatchers stop asking for delivery confirmations in WhatsApp (CS lead checks weekly). | Weeks 1–4 |
 
-_Pilot exit check (CS lead, end of week 4): abandonment after Route Assignment is trending toward 55%, the pilot WhatsApp groups are measurably quieter, and Reporting/Compliance CSAT stays ≥ 3.5._
+_Pilot checkpoints (CS lead): pilot week 4, a mid-point read on whether dispatchers have moved off WhatsApp (no decision yet, to avoid peeking). End of pilot week 8, the readout: abandonment after Route Assignment vs 55%, WhatsApp groups measurably quieter, Reporting/Compliance CSAT ≥ 3.5. The M3 decision rules (scale / iterate / pivot / kill / not a test result) apply._
 
 ### Next
 
@@ -185,6 +185,7 @@ _Framework: M4 Simplified PRD (big picture → details → logistics), scoped by
 |---|---|---|
 | 2026-11-30 | **Received** = the driver app fetched the updated route, not a push-delivery receipt (M3) | Background push receipts on iOS/Android are unreliable and would create false *Sent* states, sending the Dispatcher back to phoning drivers. A fetch is certain and is the moment the driver actually has the route. Removes an open-ended cross-platform build. |
 | 2026-11-30 | Staleness comes from the last-contact time M4 already records (M5); B5 Step Progress Indicator moved from Now to Next | No new heartbeat service, and Eng 1's week 3 stays free so sync is live by mid-week 3. That leaves about 2 weeks of pilot data before the week-4 readout. |
+| 2026-12-04 | Pilot runs **8 weeks after the 4-week build**, not inside it; B5 stays in Next | Matches the M3 decision window (≈4 weeks to move off WhatsApp + ≈4 weeks steady usage) and the M5 floor of at least two full weekly cycles. Replaces the earlier "about 2 weeks of pilot data before a week-4 readout". B5 no longer needs to protect pilot time, but stays in Next so the pilot measures one change. |
 | 2026-11-30 | **Found in prototype:** add M6 hold & send, and narrow W1 to a *durable* queue | Testing the prototype showed that a delivery tapped in a dead zone had nowhere to go: the stop stayed **Unconfirmed** forever and the Dispatcher went back to WhatsApp to confirm it. The original "no offline queue" cut (W1) had quietly created that hole. A small on-phone hold sent on reconnect closes it; long-outage bulk catch-up stays in B11 full rollout. |
 | 2026-11-30 | Held taps are saved to phone storage; **requiring the app to run in the background was rejected** | The first M6 version kept taps in memory, so closing the app lost them, and a "Keep the app open" warning was not acceptable. Mandatory background running can't be enforced: iOS suspends apps, Android users and battery savers kill them, and restarts close everything. It would also drain batteries over a shift. Writing each tap to phone storage survives all of those for a few days of eng work (to confirm with the eng lead). |
 | 2026-11-30 | **Found in prototype:** the driver *losing* stops gets an alert naming the removed stops, and a change is confirmed only when both drivers have it | The prototype had to alert both drivers, because a reassignment changes two routes. The PRD only covered the driver gaining stops, which left the original moment of misery (a driver driving to a stop that's no longer theirs) open for the other driver. Naming removed stops is the one piece of the S2 change diff promoted to Must; the full diff for added stops stays a Should. |
@@ -193,7 +194,7 @@ _Framework: M4 Simplified PRD (big picture → details → logistics), scoped by
 **Evals (pilot targets)**
 1. **Status accuracy:** in a weekly CS-lead audit of 200 random stops against the device event log, ≥ 99% of board statuses match, 0 statuses lack a source event (FR6), and 100% of taps held offline arrive with their original tap time, including after app close or phone restart (FR9).
 2. **Time-on-task:** median time from reassignment to **confirmed** (both affected drivers **Received ✓**) < 2 min, down from 8–15 min plus a WhatsApp retype and a phone call. p90 alert ≤ 60 s and p90 stop-status sync ≤ 60 s.
-3. **Safety trigger:** the staleness flag fires in 100% of tests where a device is offline for more than 2 min, with 0 stale stops shown as "In progress". As a check that the workaround is going away, WhatsApp route-change messages per pilot account drop ≥ 50% against the CS lead's week-1 baseline.
+3. **Safety trigger:** the staleness flag fires in 100% of tests where a device is offline for more than 2 min, with 0 stale stops shown as "In progress". As a check that the workaround is going away, WhatsApp route-change messages per pilot account drop ≥ 50% by pilot week 8 against the CS lead's pre-pilot baseline (counted during build week 1).
 
 ## Wireframes / prototype
 
