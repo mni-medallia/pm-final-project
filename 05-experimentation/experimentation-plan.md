@@ -38,7 +38,7 @@
   - We will KILL if abandonment improves by less than 5 pts (stays above 64%) or gets worse. Sync wasn't the main cause, so the next bet is the 14.6-min compliance step.
   - If either CSAT drops below 3.5: switch the feature flag off and Investigate which managers were harmed before deciding.
   - Not a test result: if route changes still take over 60 s to reach drivers, the fix didn't ship as designed. Pause the clock until it does.
-  - The read date is fixed at the end of pilot week 8; no results are reviewed before this date.
+  - The read date is fixed at the end of pilot week 8; abandonment results aren't reviewed before this date. Sync speed and Manager CSAT are monitored throughout, only to trigger the pause or flag-off rules above. A pilot week 4 operational check (sync live, route changes reaching Received ✓, tracking complete) can fix delivery issues but never ship, kill or change the feature.
 - **Hardest parameter to define, and did it change your hypothesis? quick debrief:** The MDE. I first had to decide whether my target or the smallest-worth-shipping lift was the MDE. My Module 3 decision bands made them the same: −14 pts. Then the course calculator wouldn't accept a negative MDE and returned 145 users per arm for a rise to 83%. I re-ran it as completion 31% → 45% and got ~188. Yes, it changed my hypothesis: I now state the effect explicitly in percentage points with the direction (69% → 55%), and sizing the test showed a 4-week pilot was too short. I moved to an 8-week pilot after a 4-week build.
 
 ## Findings & decision _(after running it)_
