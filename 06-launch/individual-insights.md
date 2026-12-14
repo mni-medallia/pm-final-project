@@ -18,7 +18,7 @@ _____
 
 ## Aha! moment
 
-** Users don't leave products, they leave for a workaround. So my first discovery question becomes "what do you do instead?"
-** AI is powerful, but only as good as the prompt I give it. As a PM, the quality of what I get back depends on how clearly I frame the goal, context and constraints, and on my judgment to check the result.
+- Users don't leave products, they leave for a workaround. So my first discovery question becomes "what do you do instead?"
+- AI is powerful, but only as good as the prompt I give it. As a PM, the quality of what I get back depends on how clearly I frame the goal, context and constraints, and on my judgment to check the result.
 
 _____
